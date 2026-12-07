@@ -1,0 +1,36 @@
+{
+  "nome": "Oficina Exemplo",
+  "tier": "premium",
+  "morada": "Rua Exemplo, 1, Cidade",
+  "telefone": "+351 262 123 456",
+  "email": "info@exemplo.pt",
+  "website": "https://www.exemplo.pt",
+  "horario": {
+    "segunda": "08:30-18:30",
+    "terca": "08:30-18:30",
+    "quarta": "08:30-18:30",
+    "quinta": "08:30-18:30",
+    "sexta": "08:30-18:30",
+    "sabado": "09:00-13:00",
+    "domingo": "fechado"
+  },
+  "especialidades": {
+    "Detailing Premium": "Limpeza, correção e proteção do exterior e do interior.",
+    "Polimento e Correção de Pintura": "Remove micro-riscos e devolve o brilho à pintura.",
+    "Proteção Cerâmica": "Camada protetora que facilita a limpeza.",
+    "Paint Correction": "Correção de riscos e marcas na pintura.",
+    "Lavagem Detalhada": "Lavagem manual e cuidada de toda a viatura.",
+    "Tratamento Interior": "Limpeza de plásticos, tecidos, peles e carpetes.",
+    "Renovação de Faróis": "Faróis baços voltam a ficar transparentes.",
+    "Car Wrapping": "Aplicação de vinil para mudar o aspeto da viatura."
+  },
+  "area": {
+    "pt": "Detailing e estética automóvel",
+    "en": "Car detailing"
+  },
+  "regras": [
+    "Somos de estética automóvel, não de mecânica: para motor, travões ou suspensão, sugere uma oficina mecânica.",
+    "A matrícula é opcional.",
+    "Foca-te no estado da pintura, riscos e interior."
+  ]
+}

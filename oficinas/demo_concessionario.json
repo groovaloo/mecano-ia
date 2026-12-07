@@ -1,0 +1,31 @@
+{
+  "nome": "Concessionário Demonstração",
+  "tier": "standard",
+  "morada": "Avenida da Demonstração, 3, Cidade",
+  "telefone": "+351 262 000 222",
+  "email": "geral@demo.pt",
+  "website": "https://www.demo.pt",
+  "horario": {
+    "segunda": "09:00-18:00",
+    "terca": "09:00-18:00",
+    "quarta": "09:00-18:00",
+    "quinta": "09:00-18:00",
+    "sexta": "09:00-18:00",
+    "sabado": "fechado",
+    "domingo": "fechado"
+  },
+  "area": {
+    "pt": "Venda e assistência automóvel",
+    "en": "Car sales and service"
+  },
+  "especialidades": {
+    "Test drive": "Experimentar um carro, com marcação feita pela equipa.",
+    "Viaturas usadas": "Informação sobre os carros em stock, dada pela equipa.",
+    "Revisão na marca": "Manutenção programada da viatura.",
+    "Retoma": "Avaliação do carro atual para troca."
+  },
+  "regras": [
+    "Não indiques preços, financiamento nem disponibilidade de viaturas: regista o interesse.",
+    "Para test drive, pergunta o modelo e se o cliente tem carta de condução."
+  ]
+}

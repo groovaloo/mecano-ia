@@ -1,0 +1,68 @@
+# Mecano IA (Sofia)
+
+**Uma secretária virtual para oficinas automóveis, no Telegram.**
+
+A Sofia atende os clientes da oficina a qualquer hora, por texto ou por voz, e avisa o patrão do que importa.
+
+## O que faz
+- **Cliente:** primeiro um fluxo fixo e seguro (nome, telemóvel, assunto), depois conversa livre com IA, em português ou inglês.
+- **Patrão:** menu de botões para consultar e gerir pedidos e agenda; pode também falar diretamente com a IA.
+- **Segurança:** filtros que travam preços inventados e marcações que não existem (a Sofia só regista o pedido; quem grava na agenda é o responsável); dados pessoais dos clientes cifrados.
+- **Várias oficinas no mesmo sistema** (multi-tenant), cada uma com o seu bot, plano e dados.
+
+## Várias oficinas
+Um processo serve várias oficinas; cada uma tem:
+- configuração em `oficinas/<id>.json` (nome, área, plano, morada, horário, serviços e regras próprias);
+- bot do Telegram e responsável próprios (`TELEGRAM_TOKEN_<ID>`, `ADMIN_ID_<ID>` no `.env`);
+- bases de dados próprias em `dados/<id>/` e, se quiser, chave de cifra própria;
+- estado em memória separado.
+
+Sem oficina ativa o código falha, em vez de escolher uma por omissão. Há testes a confirmar que os dados não se misturam.
+
+**Juntar um negócio** (oficina, detailing, concessionário): criar o `.json`, pôr o token e o ID no `.env`, reiniciar. Não é preciso mexer no código. Há três exemplos em `oficinas/`.
+Ainda automóvel: os pedidos guardam matrícula e as frases fixas falam de oficina e veículo.
+
+**Limites:** arranca e para todas em conjunto; o nome da assistente é sempre "Sofia"; testado com bots simulados, ainda não com dois bots reais no Telegram.
+
+## Ligação ao programa da oficina (MCP)
+A Sofia consulta o armazém e as encomendas através de um servidor [MCP](https://modelcontextprotocol.io), configurado por oficina em `sistema`.
+- `programa_demo.py` é um programa de oficina **de demonstração** (dados inventados), só de leitura.
+- Só o patrão recebe as ferramentas, por conversa ou pelos botões "Armazem" e "Encomendas"; só as ferramentas listadas na configuração.
+- Outra oficina com outro programa: um servidor MCP para esse programa e a entrada `sistema` correspondente.
+- **Limites:** ainda sem nenhum programa real ligado, sem Google Calendar e sem teste com o modelo verdadeiro (os testes usam um modelo simulado).
+
+## Automação com n8n (opcional)
+Quando um cliente pede uma marcação ou deixa dados, a Sofia avisa o responsável e, se `N8N_URL` e `N8N_TOKEN` existirem, envia o pedido a um fluxo [n8n](https://n8n.io).
+- Fluxo em `n8n/pedidos.json`: recebe por *webhook* com senha no cabeçalho `X-Sofia-Token`, recusa pedidos incompletos e confirma a receção.
+- Para usar: importar o fluxo no n8n, criar a credencial *Header Auth* com a mesma senha e publicar.
+- O n8n não guarda os dados quando corre bem; só quando falha.
+- Se o n8n estiver em baixo, a Sofia tenta duas vezes e continua.
+- **Limite:** o fluxo ainda não faz nada com o pedido além de o confirmar (próximo passo: calendário).
+
+## Dados pessoais
+- Cifrados na base de dados (Fernet): nome, telemóvel, matrícula, assunto e o nome do cliente na agenda.
+- **Ainda em texto simples:** o histórico de mensagens e a última mensagem da sessão, que podem conter dados pessoais.
+- A chave vem de `MECANOIA_SECRET_KEY` (no `.env`, nunca no git). Sem ela a Sofia não arranca.
+
+### Trocar a chave (ou cifrar dados antigos)
+1. Copiar as bases `sofia_*.sqlite3`.
+2. `MECANOIA_SECRET_KEY=chave_nova,chave_antiga`
+3. `python rodar_chave.py`
+4. Retirar a chave antiga.
+
+## Testes
+`python -m unittest discover -s tests`
+
+`python armadilhas.py` faz perguntas armadilha ao modelo verdadeiro, incluindo o **teste das batatas fritas** (pedir comida a uma oficina): as respostas são para ler.
+
+## Estado
+Protótipo, desenvolvido a partir do caso de uma oficina de detailing automóvel.
+
+## Tecnologias
+Python · python-telegram-bot · SQLite · OpenAI (texto, Whisper, TTS) · MCP · n8n · GitHub Actions
+
+## Como correr
+Copiar `.env.example` para `.env`, preencher as chaves (um bot por oficina), `pip install -r requirements.txt` e `python main.py`.
+
+## Licença
+MIT. Ver [LICENSE](LICENSE).

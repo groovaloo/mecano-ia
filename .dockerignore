@@ -1,0 +1,7 @@
+.git
+.env*
+!.env.example
+dados/
+*.sqlite3*
+__pycache__/
+.venv/

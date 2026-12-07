@@ -1,0 +1,42 @@
+{
+  "nome": "Mecânica Demonstração",
+  "tier": "basic",
+  "morada": "Rua da Demonstração, 2, Cidade",
+  "telefone": "+351 262 000 111",
+  "email": "geral@demo.pt",
+  "website": "https://www.demo.pt",
+  "horario": {
+    "segunda": "09:00-18:00",
+    "terca": "09:00-18:00",
+    "quarta": "09:00-18:00",
+    "quinta": "09:00-18:00",
+    "sexta": "09:00-18:00",
+    "sabado": "fechado",
+    "domingo": "fechado"
+  },
+  "especialidades": {
+    "Revisão": "Revisão periódica completa.",
+    "Travões": "Pastilhas, discos e líquido de travões.",
+    "Diagnóstico": "Leitura de avarias e luzes acesas no painel."
+  },
+  "sistema": {
+    "comando": [
+      "{python}",
+      "{codigo}/programa_demo.py",
+      "{dados}/programa.sqlite3"
+    ],
+    "ferramentas": [
+      "procurar_peca",
+      "pecas_em_falta",
+      "listar_encomendas"
+    ]
+  },
+  "area": {
+    "pt": "Mecânica automóvel",
+    "en": "Car repair"
+  },
+  "regras": [
+    "Pede sempre a matrícula do veículo.",
+    "Pergunta por sintomas, ruídos e luzes acesas no painel."
+  ]
+}

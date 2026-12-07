@@ -1,0 +1,24 @@
+/.env
+*.db
+*.ogg
+*.wav
+*.tar
+*.zip
+sofia.sqlite3
+__pycache__/
+evolution-api/
+.venv/
+*.log
+.DS_Store
+sofia_admin.sqlite3
+sofia_cliente.sqlite3
+
+# Segredos e dados
+evolution_store/
+historico_local.txt
+*.sqlite3
+*.sqlite3.bak*
+*.backup*
+.env*
+!.env.example
+dados/

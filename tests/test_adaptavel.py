@@ -1,5 +1,4 @@
 """Um negócio novo configura-se só com o JSON."""
-import json
 import os
 import sys
 

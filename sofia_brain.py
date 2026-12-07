@@ -1,10 +1,8 @@
 import json
 import os
-from datetime import datetime
 from typing import Optional, List, Dict
 from openai import OpenAI
-from sofia_rules import aplica_regras_finas
-from db import obter_processo_ativo, obter_dados_parciais
+from db import obter_dados_parciais
 import tier_config
 import sistema
 

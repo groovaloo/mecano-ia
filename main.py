@@ -10,14 +10,12 @@ from telegram.constants import ChatAction
 
 from audio_handler import processar_chamada_sofia
 import deterministic_flow as df
-from sofia_rules import aplica_regras_finas, _tem_dados_completos
 from language_selector import (
     get_language_selection_message, 
     get_language_keyboard
 )
 from admin_menu import (
     get_admin_menu_keyboard,
-    get_admin_menu_message,
     processar_admin_callback,
     procurar_carro,
     procurar_cliente,
@@ -27,7 +25,6 @@ from admin_menu import (
 import db
 import oficina
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from datetime import datetime
 
 scheduler = AsyncIOScheduler()
 

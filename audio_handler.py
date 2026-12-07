@@ -1,6 +1,5 @@
 import os
 import re
-import io
 import tempfile
 from openai import OpenAI
 import httpx

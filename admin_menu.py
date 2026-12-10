@@ -218,42 +218,37 @@ def _iniciar_agendar():
     return ("AGENDAR - Passo 1/4\n\nEscolha o servico:", InlineKeyboardMarkup(keyboard))
 
 
+DIAS_CURTOS = ("Seg", "Ter", "Qua", "Qui", "Sex", "Sab", "Dom")
+DIAS_CHAVE = ("segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo")
+
+
+def _teclado_dias():
+    """Próximos 7 dias em que a oficina abre (procura até 3 semanas). None se o horário não tiver dias abertos."""
+    horario = tier_config.get_horario_oficina(tier_config.get_oficina_atual())
+    keyboard = []
+    dia = datetime.now().date() + timedelta(days=1)  # começar amanhã
+    for _ in range(21):
+        if len(keyboard) == 7:
+            break
+        if horario.get(DIAS_CHAVE[dia.weekday()], "fechado") != "fechado":
+            keyboard.append([InlineKeyboardButton(f"{DIAS_CURTOS[dia.weekday()]} {dia.strftime('%d/%m')}",
+                                                  callback_data=f"agdia_{dia.strftime('%Y-%m-%d')}")])
+        dia += timedelta(days=1)
+    if not keyboard:
+        return None
+    keyboard.append([InlineKeyboardButton("Cancelar", callback_data="ag_cancelar")])
+    return InlineKeyboardMarkup(keyboard)
+
+
 def _agendar_escolher_dia(servico_key):
     """Passo 2: Mostra proximos dias uteis para escolher"""
-    # Guardar servico no estado
     agendar_state['servico'] = servico_key
-    
-    # Obter nome do servico
-    oficina_id = tier_config.get_oficina_atual()
-    servicos = tier_config.get_servicos_oficina(oficina_id)
-    nome_srv = servico_key
-    agendar_state['servico_nome'] = nome_srv
-    
-    # Gerar proximos 7 dias uteis (seg-sab, excluir domingo)
-    horario = tier_config.get_horario_oficina(oficina_id)
-    dias_semana_pt = {0: "Seg", 1: "Ter", 2: "Qua", 3: "Qui", 4: "Sex", 5: "Sab", 6: "Dom"}
-    
-    keyboard = []
-    hoje = datetime.now().date()
-    dias_adicionados = 0
-    dia_check = hoje + timedelta(days=1)  # comecar amanha
-    
-    while dias_adicionados < 7:
-        dia_nome_key = {0: "segunda", 1: "terca", 2: "quarta", 3: "quinta", 4: "sexta", 5: "sabado", 6: "domingo"}
-        dia_key = dia_nome_key[dia_check.weekday()]
-        horario_dia = horario.get(dia_key, "fechado")
-        
-        if horario_dia != "fechado":
-            dia_label = f"{dias_semana_pt[dia_check.weekday()]} {dia_check.strftime('%d/%m')}"
-            dia_data = dia_check.strftime('%Y-%m-%d')
-            keyboard.append([InlineKeyboardButton(dia_label, callback_data=f"agdia_{dia_data}")])
-            dias_adicionados += 1
-        
-        dia_check += timedelta(days=1)
-    
-    keyboard.append([InlineKeyboardButton("Cancelar", callback_data="ag_cancelar")])
-    
-    return (f"AGENDAR - Passo 2/4\n\nServico: {nome_srv}\n\nEscolha o dia:", InlineKeyboardMarkup(keyboard))
+    agendar_state['servico_nome'] = servico_key
+    teclado = _teclado_dias()
+    if teclado is None:
+        agendar_state.clear()
+        return ("O horário da oficina não tem dias abertos. Verifique o horário na configuração.", True)
+    return (f"AGENDAR - Passo 2/4\n\nServico: {servico_key}\n\nEscolha o dia:", teclado)
 
 
 def _agendar_escolher_hora(dia_str):
@@ -335,6 +330,16 @@ def _agendar_confirmar_e_gravar(nome_cliente):
     # Gravar na BD
     try:
         conn = db.get_db_connection()
+        ocupado = conn.execute("""
+            SELECT hora_inicio, hora_fim FROM agenda
+            WHERE oficina_id = ? AND data = ? AND status NOT IN ('cancelado', 'concluido')
+              AND hora_inicio < ? AND hora_fim > ?
+        """, (oficina_id, dia, hora_fim, hora_inicio)).fetchone()
+        if ocupado:
+            conn.close()
+            agendar_state.clear()
+            return (f"Já há uma marcação em {dia_label} das {ocupado['hora_inicio']} às {ocupado['hora_fim']}. "
+                    f"Nada foi gravado: escolha outra hora em Agendar.")
         conn.execute("""
             INSERT INTO agenda (oficina_id, data, hora_inicio, hora_fim, tipo_servico, status, notas)
             VALUES (?, ?, ?, ?, ?, 'agendado', ?)
@@ -408,34 +413,8 @@ def processar_agendar_nome(nome_texto):
 
 def _agendar_escolher_dia_directo():
     """Mostra dias disponiveis (usado apos servico 'outro')"""
-    oficina_id = tier_config.get_oficina_atual()
-    horario = tier_config.get_horario_oficina(oficina_id)
-    dias_semana_pt = {0: "Seg", 1: "Ter", 2: "Qua", 3: "Qui", 4: "Sex", 5: "Sab", 6: "Dom"}
-    
-    keyboard = []
-    hoje = datetime.now().date()
-    dias_adicionados = 0
-    dia_check = hoje + timedelta(days=1)
-    
-    while dias_adicionados < 7:
-        dia_nome_key = {0: "segunda", 1: "terca", 2: "quarta", 3: "quinta", 4: "sexta", 5: "sabado", 6: "domingo"}
-        dia_key = dia_nome_key[dia_check.weekday()]
-        horario_dia = horario.get(dia_key, "fechado")
-        
-        if horario_dia != "fechado":
-            dia_label = f"{dias_semana_pt[dia_check.weekday()]} {dia_check.strftime('%d/%m')}"
-            dia_data = dia_check.strftime('%Y-%m-%d')
-            keyboard.append([InlineKeyboardButton(dia_label, callback_data=f"agdia_{dia_data}")])
-            dias_adicionados += 1
-        
-        dia_check += timedelta(days=1)
-    
-    keyboard.append([InlineKeyboardButton("Cancelar", callback_data="ag_cancelar")])
-    nome_srv = agendar_state.get('servico_nome', '?')
-    return (f"AGENDAR - Passo 2/4\n\nServico: {nome_srv}\n\nEscolha o dia:", InlineKeyboardMarkup(keyboard))
+    return _agendar_escolher_dia(agendar_state.get('servico_nome', '?'))
 
-
-# ============================================================================
 
 def procurar_carro(matricula_texto):
     """Procura carro por matricula e retorna resultado"""

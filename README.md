@@ -53,7 +53,7 @@ Quando um cliente pede uma marcação ou deixa dados, a Sofia avisa o responsáv
 ## Testes
 `python -m unittest discover -s tests`
 
-66 testes. 8 deles estão marcados como **falha esperada** (`@unittest.expectedFailure`): descrevem o comportamento certo de erros encontrados numa auditoria (10/12/2026) e passam a testes normais quando cada erro for corrigido. Cobrem as guardas (preços, marcações, avisos, morada), a conversa com o cliente em `atendimento.py`, a deteção de idioma, a agenda do responsável e o relatório diário.
+74 testes. Cobrem as guardas (preços, marcações, avisos, morada, sempre no idioma do cliente), a conversa com o cliente em `atendimento.py`, a deteção de idioma, a agenda do responsável (sem marcações duplas), a validação do horário de cada oficina e os pedidos pendentes (relatório diário e botão "Contactado"). Uma auditoria ao código (10/12/2026) encontrou 7 erros; cada um tem um teste e está corrigido.
 
 `python armadilhas.py` faz perguntas armadilha ao modelo verdadeiro, incluindo o **teste das batatas fritas** (pedir comida a uma oficina): as respostas são para ler.
 

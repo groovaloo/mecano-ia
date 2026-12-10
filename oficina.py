@@ -12,6 +12,7 @@ ativa o código falha, em vez de escolher uma por omissão e misturar dados.
 import json
 import os
 import re
+import unicodedata
 from collections.abc import MutableMapping
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -22,6 +23,32 @@ from pathlib import Path
 PASTA_CONFIG = Path(__file__).resolve().parent / "oficinas"
 OBRIGATORIOS = ("nome", "tier", "morada", "horario", "especialidades")
 PLANOS = ("basic", "standard", "premium")
+DIAS = ("segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo")
+
+
+def _sem_acentos(texto: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", texto) if not unicodedata.combining(c))
+
+
+def validar_horario(horario: dict, ficheiro: str = "") -> dict:
+    """Devolve o horário com os 7 dias sem acentos ("terça" -> "terca").
+    Cada dia é "fechado" ou "HH:MM-HH:MM" com a abertura antes do fecho; um erro impede o arranque."""
+    limpo = {_sem_acentos(str(k)).strip().lower(): str(v).strip().lower() for k, v in horario.items()}
+    desconhecidos = sorted(set(limpo) - set(DIAS))
+    if desconhecidos:
+        raise ValueError(f"{ficheiro}: dias desconhecidos no horário: {', '.join(desconhecidos)}")
+    faltam = [d for d in DIAS if d not in limpo]
+    if faltam:
+        raise ValueError(f"{ficheiro}: faltam dias no horário: {', '.join(faltam)}")
+    for dia, valor in limpo.items():
+        if valor == "fechado":
+            continue
+        m = re.fullmatch(r"([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)", valor)
+        if not m or m.group(1) + m.group(2) >= m.group(3) + m.group(4):
+            raise ValueError(f"{ficheiro}: horário de {dia} inválido: '{valor}' (usar 09:00-18:00 ou fechado)")
+    if all(v == "fechado" for v in limpo.values()):
+        raise ValueError(f"{ficheiro}: a oficina não abre nenhum dia")
+    return limpo
 
 
 @dataclass(frozen=True)
@@ -54,6 +81,7 @@ def carregar(pasta=None) -> list[Oficina]:
             raise ValueError(f"{ficheiro.name}: faltam os campos {', '.join(falta)}")
         if dados["tier"] not in PLANOS:
             raise ValueError(f"{ficheiro.name}: tier tem de ser um de {PLANOS}")
+        dados["horario"] = validar_horario(dados["horario"], ficheiro.name)
         sufixo = oid.upper()
         novas[oid] = Oficina(
             id=oid,

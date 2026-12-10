@@ -1,7 +1,6 @@
 """Menu do patrão: agendar, agenda e relatório diário dos pedidos pendentes.
 
-Os testes marcados com @expectedFailure descrevem o comportamento certo de erros confirmados
-na auditoria de 10/12/2026: passam a testes normais quando o erro for corrigido.
+Inclui os testes dos erros encontrados na auditoria de 10/12/2026 (todos corrigidos).
 """
 import asyncio
 import os
@@ -57,16 +56,41 @@ class Agenda(Base):
             agenda, _ = admin_menu.processar_admin_callback("admin_agenda")
         self.assertIn("Cliente: Ana Exemplo", agenda)
 
-    @unittest.expectedFailure  # a agenda aceita duas marcações à mesma hora
     def test_nao_aceita_duas_marcacoes_a_mesma_hora(self):
         self.agendar("Ana Exemplo")
-        self.assertNotIn("AGENDADO COM SUCESSO", self.agendar("Rui Exemplo"))
+        texto = self.agendar("Rui Exemplo")
+        self.assertNotIn("AGENDADO COM SUCESSO", texto)
+        self.assertIn("Já há uma marcação", texto)
+        self.assertIn("AGENDADO COM SUCESSO", self.agendar("Rui Exemplo", hora_indice=1))  # a hora seguinte está livre
+        with oficina.usar(self.a):
+            agenda, _ = admin_menu.processar_admin_callback("admin_agenda")
+        self.assertEqual(agenda.count("Cliente:"), 2)
 
-    @unittest.expectedFailure  # erro 6: dias mal escritos no horário fazem o "Agendar" rebentar
-    def test_horario_mal_escrito_nao_rebenta(self):
+    def test_horario_sem_dias_abertos_nao_rebenta(self):
         with oficina.usar(self.a), mock.patch.dict(self.a.dados, {"horario": {"terça": "09:00-18:00"}}):
             texto, _ = admin_menu._agendar_escolher_dia("Revisão")
         self.assertIn("horário", texto.lower())
+
+
+class Horario(unittest.TestCase):
+    SEMANA = {"segunda": "09:00-18:00", "terca": "09:00-18:00", "quarta": "09:00-18:00", "quinta": "09:00-18:00",
+              "sexta": "09:00-18:00", "sabado": "fechado", "domingo": "fechado"}
+
+    def test_acentos_e_maiusculas_aceites(self):
+        h = dict(self.SEMANA)
+        del h["terca"], h["sabado"]
+        h.update({"Terça": "09:00-18:00", "sábado": "Fechado"})
+        self.assertEqual(oficina.validar_horario(h), self.SEMANA)
+
+    def test_horarios_errados_impedem_o_arranque(self):
+        erros = ({**self.SEMANA, "feriado": "fechado"},            # dia desconhecido
+                 {k: v for k, v in self.SEMANA.items() if k != "sexta"},  # falta um dia
+                 {**self.SEMANA, "segunda": "9h-18h"},               # formato
+                 {**self.SEMANA, "segunda": "18:00-09:00"},          # fecha antes de abrir
+                 {d: "fechado" for d in self.SEMANA})                # nunca abre
+        for h in erros:
+            with self.assertRaises(ValueError, msg=h):
+                oficina.validar_horario(h, "teste.json")
 
 
 class RelatorioDiario(Base):

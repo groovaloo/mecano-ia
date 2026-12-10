@@ -1,7 +1,6 @@
 """Conversa com o cliente, igual em todos os canais (atendimento.py), e deteção de idioma.
 
-Os testes marcados com @expectedFailure descrevem o comportamento certo de erros confirmados
-na auditoria de 10/12/2026: passam a testes normais quando o erro for corrigido.
+Inclui os testes dos erros encontrados na auditoria de 10/12/2026 (todos corrigidos).
 """
 import os
 import sys

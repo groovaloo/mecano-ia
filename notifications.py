@@ -1,10 +1,19 @@
+"""Avisos ao responsável da oficina (Telegram e, se configurado, n8n).
+
+Dois tipos, para não o encher de mensagens:
+  - avisar_pedido_novo: uma vez, quando o cliente acaba o registo (nome, telefone, assunto);
+  - avisar_conversa: quando o cliente pede uma marcação ou para falar com alguém,
+    no máximo um aviso por cliente a cada INTERVALO_CONVERSA (memória do processo).
+"""
 import asyncio
 import logging
 import os
+from datetime import datetime, timedelta
 
 import httpx
 from telegram import Bot
 
+import db
 import oficina
 
 log = logging.getLogger(__name__)
@@ -39,7 +48,7 @@ async def notificar_responsavel(mensagem: str):
 
     try:
         bot = Bot(token=token)
-        await bot.send_message(chat_id=admin_id, text=f"NOVO PEDIDO NA OFICINA\n\n{mensagem}")
+        await bot.send_message(chat_id=admin_id, text=mensagem)
         log.info("Aviso enviado ao responsável da oficina %s", o.id)
     except Exception:
         log.exception("Falha ao enviar o aviso ao responsável da oficina %s", o.id)
@@ -56,3 +65,37 @@ def disparar_aviso(texto):
             loop.create_task(notificar_responsavel(texto))
     except Exception:
         log.exception("Falha ao disparar o aviso")
+
+
+INTERVALO_CONVERSA = timedelta(hours=12)
+_ultimo_aviso = oficina.PorOficina()  # user_id -> hora do último aviso da conversa
+
+
+def _cliente(user_id) -> dict:
+    return db.obter_dados_parciais(user_id) or {}
+
+
+def avisar_pedido_novo(user_id) -> None:
+    """O cliente acabou o registo: um aviso com os dados para o responsável ligar."""
+    c = _cliente(user_id)
+    _ultimo_aviso[str(user_id)] = datetime.now()  # a conversa a seguir não repete o aviso
+    disparar_aviso("PEDIDO NOVO\n\n"
+                   f"Nome: {c.get('nome') or '---'}\n"
+                   f"Tel: {c.get('telemovel') or '---'}\n"
+                   f"Assunto: {c.get('assunto') or '---'}\n"
+                   f"Idioma: {c.get('idioma') or 'pt'}\n\n"
+                   "Depois de ligar, marque como contactado em Pendentes.")
+
+
+def avisar_conversa(user_id, motivo: str, texto_cliente: str) -> bool:
+    """Aviso durante a conversa (ex.: pede marcação). Devolve False se já houve um há pouco tempo."""
+    chave = str(user_id or "")
+    agora = datetime.now()
+    ultimo = _ultimo_aviso.get(chave)
+    if ultimo and agora - ultimo < INTERVALO_CONVERSA:
+        return False
+    _ultimo_aviso[chave] = agora
+    c = _cliente(user_id) if user_id else {}
+    quem = f"{c.get('nome') or 'Cliente sem nome'} ({c.get('telemovel') or 'sem telefone'})"
+    disparar_aviso(f"{motivo}\n\nCliente: {quem}\nDisse: \"{texto_cliente[:300]}\"")
+    return True

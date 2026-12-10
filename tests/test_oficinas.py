@@ -57,8 +57,12 @@ class Base(unittest.TestCase):
         self.addCleanup(env.stop)
         oficina.carregar()
         self.addCleanup(oficina._registo.clear)
-        for estado in (atendimento.user_languages, atendimento.data_question_shown):  # memória entre testes
+        for estado in (atendimento.user_languages, atendimento.data_question_shown,
+                       notifications._ultimo_aviso):  # memória entre testes
             estado._todos.clear()
+        self.avisos_patch = mock.patch.object(notifications, "disparar_aviso")  # nada sai para o Telegram
+        self.avisos = self.avisos_patch.start()
+        self.addCleanup(mock.patch.stopall)
         db.init_dbs()
         self.a, self.b = oficina.obter(A), oficina.obter(B)
 
@@ -143,6 +147,7 @@ class Isolamento(Base):
 
 class Avisos(Base):
     def test_aviso_chega_ao_patrao_certo_mesmo_a_partir_de_uma_thread(self):
+        self.avisos_patch.stop()  # aqui quer-se o aviso verdadeiro (com um Bot falso)
         enviados = []
 
         class Bot:

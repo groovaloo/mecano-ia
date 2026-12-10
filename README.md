@@ -63,6 +63,7 @@ Cada ficheiro tem uma só função:
 | Guardas | `sofia_rules.py` (preços, marcações, morada, dados já dados; no idioma do cliente) |
 | Dados | `db.py` (SQLite por oficina, campos pessoais cifrados com `cifra.py`; pedidos novo/contactado) |
 | Configuração | `oficina.py` (oficinas/*.json validados ao arrancar), `horario.py` (feriados, aberto agora) |
+| Avisos ao responsável | `notifications.py`: um aviso por pedido novo (nome, telefone, assunto); na conversa, só quando o cliente pede marcação ou contacto, no máximo 1 por cliente a cada 12 h |
 | Programa da oficina | `sistema.py` (MCP, só o responsável) |
 
 Os dados do cliente chegam ao modelo como dados (JSON) e não como instruções. Se o modelo falhar, o cliente recebe o telefone da oficina.
@@ -70,7 +71,7 @@ Os dados do cliente chegam ao modelo como dados (JSON) e não como instruções.
 ## Testes
 `python -m unittest discover -s tests`
 
-86 testes. Cobrem as guardas (preços, marcações, avisos, morada, sempre no idioma do cliente), a conversa com o cliente em `atendimento.py`, a deteção de idioma, a agenda do responsável (sem marcações duplas), a validação do horário de cada oficina e os pedidos pendentes (relatório diário e botão "Contactado"). Uma auditoria ao código (10/12/2026) encontrou 7 erros; cada um tem um teste e está corrigido.
+93 testes. Cobrem as guardas (preços, marcações, avisos, morada, sempre no idioma do cliente), a conversa com o cliente em `atendimento.py`, a deteção de idioma, a agenda do responsável (sem marcações duplas), a validação do horário de cada oficina e os pedidos pendentes (relatório diário e botão "Contactado"). Uma auditoria ao código (10/12/2026) encontrou 7 erros; cada um tem um teste e está corrigido.
 
 `python armadilhas.py` faz perguntas armadilha ao modelo verdadeiro, incluindo o **teste das batatas fritas** (pedir comida a uma oficina): as respostas são para ler.
 

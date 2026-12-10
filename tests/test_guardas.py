@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import db  # noqa: E402
 import deterministic_flow as df  # noqa: E402
+import notifications  # noqa: E402
 import oficina  # noqa: E402
 import sofia_rules  # noqa: E402
 from test_oficinas import Base  # noqa: E402
@@ -21,7 +22,7 @@ HORARIO = "DENTRO_DE_HORARIO"
 
 class Guardas(Base):
     def regra(self, pergunta, resposta, user_id="1", idioma="pt"):
-        with oficina.usar(self.a), mock.patch.object(sofia_rules, "disparar_aviso") as aviso:
+        with oficina.usar(self.a), mock.patch.object(notifications, "disparar_aviso") as aviso:
             final = sofia_rules.aplica_regras_finas(pergunta, resposta, HORARIO, user_id, idioma=idioma)
         return final, aviso
 
@@ -96,6 +97,66 @@ class Guardas(Base):
         self.assertEqual(final, "Antes de podermos contactar, preciso de: Nome, Telemóvel. Pode partilhar esses dados, por favor?")
         final, _ = self.regra("thanks", "We will call you tomorrow.", "99", idioma="en")
         self.assertEqual(final, "Before we can contact you, I need: Name, Mobile number. Could you share them, please?")
+
+
+class Avisos(Base):
+    """O responsável recebe um aviso por pedido novo e poucos avisos durante a conversa."""
+
+    def falar(self, texto, user_id="7", resposta="Vou registar o seu pedido."):
+        with oficina.usar(self.a):
+            sofia_rules.aplica_regras_finas(texto, resposta, HORARIO, user_id)
+
+    def registar(self, user_id="7"):
+        with oficina.usar(self.a):
+            db.criar_ou_atualizar_cliente_idioma(user_id, "pt")
+            df.criar_registo_inicial(user_id, "pt")
+            for texto, estado in (("Ana Exemplo", df.WAITING_NAME), ("912345678", df.WAITING_TELEMOVEL),
+                                  ("revisão dos 30 000 km", df.WAITING_ASSUNTO)):
+                df.validate_and_save_data(user_id, texto, estado, "pt")
+
+    def test_pedido_novo_avisa_uma_vez_com_os_dados(self):
+        self.registar()
+        self.avisos.assert_called_once()
+        texto = self.avisos.call_args.args[0]
+        for parte in ("PEDIDO NOVO", "Ana Exemplo", "912345678", "revisão dos 30 000 km"):
+            self.assertIn(parte, texto)
+
+    def test_falar_de_revisao_ou_telemovel_nao_avisa(self):
+        for texto in ("a revisão inclui o óleo?", "o meu telemóvel é este", "qual a matrícula que precisam?"):
+            self.falar(texto)
+        self.avisos.assert_not_called()
+
+    def test_pedidos_de_marcacao_avisam_uma_vez_com_nome_e_telefone(self):
+        self.registar()
+        self.avisos.reset_mock()
+        notifications._ultimo_aviso._todos.clear()
+        for texto in ("queria marcar para sexta", "pode marcar já?", "quero mesmo marcar"):
+            self.falar(texto)
+        self.avisos.assert_called_once()
+        self.assertIn("Ana Exemplo (912345678)", self.avisos.call_args.args[0])
+        self.assertIn("queria marcar para sexta", self.avisos.call_args.args[0])
+
+    def test_logo_a_seguir_ao_pedido_novo_nao_repete(self):
+        self.registar()
+        self.falar("e pode marcar para amanhã?")
+        self.assertEqual(self.avisos.call_count, 1)  # só o do pedido novo
+
+    def test_volta_a_avisar_passado_o_intervalo(self):
+        self.falar("queria marcar")
+        with oficina.usar(self.a):
+            notifications._ultimo_aviso["7"] -= notifications.INTERVALO_CONVERSA
+        self.falar("queria marcar outra vez")
+        self.assertEqual(self.avisos.call_count, 2)
+
+    def test_pedidos_em_ingles(self):
+        for uid, texto in (("8", "I'd like to book an appointment"), ("9", "can someone call me?")):
+            self.falar(texto, uid)
+        self.assertEqual(self.avisos.call_count, 2)
+
+    def test_cada_cliente_tem_o_seu_intervalo(self):
+        self.falar("queria marcar", "8")
+        self.falar("queria marcar", "9")
+        self.assertEqual(self.avisos.call_count, 2)
 
 
 if __name__ == "__main__":

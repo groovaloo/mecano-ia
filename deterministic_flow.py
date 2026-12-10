@@ -1,6 +1,7 @@
 # deterministic_flow.py - Fluxo determinístico para coleta de dados
 # DADOS PRINCIPAIS: Nome + Telemóvel + Assunto (Matrícula OPCIONAL)
 import db
+import notifications
 from typing import Optional, Tuple
 
 # Estados do fluxo
@@ -76,6 +77,7 @@ def validate_and_save_data(user_id: str, text: str, current_state: str, language
     elif current_state == WAITING_ASSUNTO:
         db.guardar_dado_parcial(user_id, 'assunto', text)
         db.finalizar_dados_cliente(user_id)
+        notifications.avisar_pedido_novo(user_id)
         
         if language == "pt":
             response = "Muito obrigado! Registei os seus dados. Será contactado brevemente.\n\nNo entanto, se tiver mais alguma questão, podemos continuar por texto ou mensagem de voz."

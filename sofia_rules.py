@@ -1,6 +1,6 @@
 from typing import Literal, Tuple, List, Optional
 import re
-from notifications import disparar_aviso
+import notifications
 from db import list_messages, obter_dados_parciais
 import tier_config
 
@@ -10,6 +10,11 @@ _AFIRMA_MARCACAO = re.compile(
     r"\b(agendei|marquei|vou (agendar|marcar)|(está|fica|ficou|foi) (agendad|marcad)[oa]|"
     r"(marcação|agendamento) (está |fica |ficou |foi )?(confirmad[oa]|feit[oa])|(confirmo|confirmada) a (sua )?marcação|"
     r"i(['’]ve| have)? (booked|scheduled)|(is|has been) (booked|scheduled)|(appointment|booking) is confirmed)\b"
+)
+
+_PEDE_RESPONSAVEL = re.compile(
+    r"\b(marcar|marca[çc][aã]o|agendar|agendamento|ligu?e[m]?[- ]me|liguem|falar com (algu[eé]m|o respons[aá]vel|o patr[aã]o)|"
+    r"book|booking|appointment|schedule|call me|speak to (someone|a person|the manager))\b"
 )
 
 def _norm(t: str) -> str:
@@ -111,17 +116,14 @@ def aplica_regras_finas(user_text: str, raw_reply: str, contexto: Contexto, user
     
     # A Sofia não marca nada: uma resposta que afirme uma marcação é substituída
     if _AFIRMA_MARCACAO.search(reply_lower):
-        disparar_aviso(f"O cliente disse: '{user_text}'\n\nFalta combinar a marcação.")
+        notifications.avisar_conversa(user_id, "PEDIDO DE MARCAÇÃO: falta combinar o dia e a hora.", user_text)
         if re.search(r"\b(booked|booking|scheduled|appointment)\b", reply_lower):
             return _TEXTOS["en"]["marcacao"]
         return t["marcacao"]
     
-    # Detetar se o cliente está a dar dados ou a pedir marcação
-    gatilhos_aviso = ["marcar", "revisão", "revisao", "matrícula", "matrícula é", "telemóvel", "marcação", "agendar"]
-    
-    if any(g in user_txt for g in gatilhos_aviso):
-        # Envia a notificação para o teu Telegram em background
-        disparar_aviso(f"O cliente disse: '{user_text}'\n\nA Sofia respondeu: '{raw_reply}'")
+    # Pedido claro de marcação ou de falar com alguém: aviso ao responsável (no máximo 1 por cliente a cada 12 h)
+    if _PEDE_RESPONSAVEL.search(user_txt):
+        notifications.avisar_conversa(user_id, "O CLIENTE PEDE MARCAÇÃO OU CONTACTO.", user_text)
 
     # Só promete contacto quando há dados para contactar
     vai_ligar_triggers = ["vou ligar", "vamos ligar", "ligo", "contacto", "vou contactar", "contactamos",

@@ -30,7 +30,8 @@ def main():
     import sofia_brain
     import sofia_rules
 
-    sofia_rules.disparar_aviso = lambda texto: None
+    import notifications
+    notifications.disparar_aviso = lambda texto: None
     oficina.carregar()
     db.init_dbs()
     with oficina.usar(oficina.obter("oficina_exemplo")):

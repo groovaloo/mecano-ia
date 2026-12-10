@@ -70,6 +70,10 @@ def processar_admin_callback(callback_data):
     
     elif callback_data == "admin_historico":
         return _gerar_historico()
+    elif callback_data.startswith("admin_contactado_"):
+        if db.marcar_contactado(callback_data[len("admin_contactado_"):]):
+            return ("Pedido marcado como contactado.", True)
+        return ("Esse pedido já não está pendente.", True)
     
     return ("Opcao nao reconhecida.", True)
 
@@ -96,32 +100,37 @@ def _gerar_relatorio():
     
     return (texto, True)
 
+LIMITE_TELEGRAM = 3800  # o Telegram aceita até 4096 caracteres por mensagem
+
+
+def texto_pendentes(pedidos, limite=LIMITE_TELEGRAM):
+    """Lista dos pedidos por tratar, cortada para caber numa mensagem."""
+    if not pedidos:
+        return "Patrão, não há pedidos pendentes."
+    texto = f"PEDIDOS PENDENTES ({len(pedidos)})\n\n"
+    for n, c in enumerate(pedidos):
+        bloco = (f"Nome: {c.get('nome') or '---'}\n"
+                 f"Tel: {c.get('telemovel') or '---'}\n"
+                 f"Assunto: {c.get('assunto') or '---'}\n"
+                 f"Idioma: {c.get('idioma') or 'pt'}\n"
+                 f"Data: {c.get('data_registo') or '---'}\n\n")
+        if len(texto) + len(bloco) > limite:
+            return texto + f"... e mais {len(pedidos) - n} pedido(s)."
+        texto += bloco
+    return texto
+
+
 def _gerar_pendentes():
-    """Gera lista de clientes pendentes (registados mas ainda nao contactados)"""
-    try:
-        clientes = db.listar_todos_clientes()
-        if not clientes:
-            return ("Nao ha clientes pendentes, Patrao.", True)
-        
-        texto = "CLIENTES PENDENTES\n\n"
-        for c in clientes:
-            nome = c.get('nome', '---')
-            tel = c.get('telemovel', '---')
-            assunto = c.get('assunto', '---')
-            data = c.get('data_registo', '---')
-            idioma = c.get('idioma', 'pt')
-            uid = c.get('user_id', '?')
-            
-            texto += f"Nome: {nome}\n"
-            texto += f"Tel: {tel}\n"
-            texto += f"Assunto: {assunto}\n"
-            texto += f"Idioma: {idioma}\n"
-            texto += f"Data: {data}\n"
-            texto += f"ID: {uid}\n\n"
-        
+    """Pedidos por tratar, com um botão por pedido para o marcar como contactado."""
+    pedidos = db.obter_usuarios_pendentes()
+    texto = texto_pendentes(pedidos)
+    if not pedidos:
         return (texto, True)
-    except Exception as e:
-        return (f"Erro ao obter pendentes: {e}", True)
+    botoes = [[InlineKeyboardButton(f"Contactado: {(c.get('nome') or '?')[:40]}",
+                                    callback_data=f"admin_contactado_{c['user_id']}")]
+              for c in pedidos[:20]]
+    return (texto, InlineKeyboardMarkup(botoes + list(get_admin_menu_keyboard().inline_keyboard)))
+
 
 def _gerar_agenda():
     """Gera vista da agenda"""

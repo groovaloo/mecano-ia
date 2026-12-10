@@ -79,15 +79,48 @@ class RelatorioDiario(Base):
     def test_sem_clientes_diz_que_nao_ha_pendentes(self):
         enviado = self.enviar()
         self.assertEqual(enviado["chat_id"], 1000)
-        self.assertIn("nao ha pedidos pendentes", enviado["text"])
+        self.assertIn("não há pedidos pendentes", enviado["text"])
 
-    @unittest.expectedFailure  # erro 5: o relatório das 9h ignora os pedidos dos clientes
-    def test_pedido_novo_aparece_no_relatorio(self):
+    def registar(self, user_id="5", nome="Ana Exemplo", assunto="revisão"):
         with oficina.usar(self.a), mock.patch.object(atendimento, "processar_chamada_sofia"):
-            atendimento.escolher_idioma("5", "pt")
-            for texto in ("Ana Exemplo", "912345678", "revisão"):
-                atendimento.atender("5", texto)
-        self.assertIn("revisão", self.enviar()["text"])
+            atendimento.escolher_idioma(user_id, "pt")
+            for texto in (nome, "912345678", assunto):
+                atendimento.atender(user_id, texto)
+
+    def test_pedido_novo_aparece_no_relatorio(self):
+        self.registar()
+        texto = self.enviar()["text"]
+        self.assertIn("revisão", texto)
+        self.assertIn("Ana Exemplo", texto)
+
+    def test_registo_a_meio_nao_e_pedido(self):
+        with oficina.usar(self.a), mock.patch.object(atendimento, "processar_chamada_sofia"):
+            atendimento.escolher_idioma("6", "pt")
+            atendimento.atender("6", "Rui Exemplo")
+        self.assertIn("não há pedidos pendentes", self.enviar()["text"])
+
+    def test_contactado_sai_dos_pendentes(self):
+        self.registar("5", "Ana Exemplo")
+        self.registar("6", "Rui Exemplo")
+        with oficina.usar(self.a):
+            texto, teclado = admin_menu.processar_admin_callback("admin_pendentes")
+            self.assertIn("PEDIDOS PENDENTES (2)", texto)
+            contactar = [b for b in botoes(teclado) if b.text == "Contactado: Ana Exemplo"][0]
+            texto, _ = admin_menu.processar_admin_callback(contactar.callback_data)
+            self.assertEqual(texto, "Pedido marcado como contactado.")
+            texto, _ = admin_menu.processar_admin_callback(contactar.callback_data)
+            self.assertEqual(texto, "Esse pedido já não está pendente.")
+        enviado = self.enviar()["text"]
+        self.assertNotIn("Ana Exemplo", enviado)
+        self.assertIn("Rui Exemplo", enviado)
+
+    def test_muitos_pedidos_cabem_numa_mensagem(self):
+        pedidos = [{"nome": f"Cliente {i}", "telemovel": "912345678", "assunto": "revisão " * 10,
+                    "data_registo": "2026-12-10"} for i in range(100)]
+        texto = admin_menu.texto_pendentes(pedidos)
+        self.assertLess(len(texto), 4096)
+        self.assertIn("PEDIDOS PENDENTES (100)", texto)
+        self.assertRegex(texto, r"\.\.\. e mais \d+ pedido")
 
 
 if __name__ == "__main__":

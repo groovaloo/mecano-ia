@@ -21,7 +21,11 @@ def get_db_connection(user_id=None):
                      matricula TEXT,
                      assunto TEXT,
                      idioma TEXT,
-                     data_registo DATE)''')
+                     data_registo DATE,
+                     estado TEXT)''')
+    # bases antigas: acrescentar a coluna do estado do pedido (novo / contactado)
+    if "estado" not in [c[1] for c in conn.execute("PRAGMA table_info(clientes)")]:
+        conn.execute("ALTER TABLE clientes ADD COLUMN estado TEXT")
     conn.execute('''CREATE TABLE IF NOT EXISTS sessions
                     (id INTEGER PRIMARY KEY AUTOINCREMENT,
                      user_id TEXT,
@@ -82,12 +86,26 @@ def list_messages(user_id, limit=6):
     return rows
 
 def obter_usuarios_pendentes():
-    conn = get_db_connection(oficina.atual().admin_id)  # Admin vê pendências de clientes
-    cursor = conn.cursor()
-    cursor.execute("SELECT user_id, last_text FROM sessions WHERE status = 'pendente'")
-    rows = cursor.fetchall()
+    """Pedidos por tratar: clientes que acabaram o registo (nome, telemóvel, assunto)
+    e ainda não foram marcados como contactados. Mais antigos primeiro, já decifrados."""
+    conn = get_db_connection()
+    rows = conn.execute("""
+        SELECT user_id, nome, telemovel, assunto, idioma, data_registo
+        FROM clientes WHERE data_registo IS NOT NULL AND estado = 'novo'
+        ORDER BY data_registo, id
+    """).fetchall()
     conn.close()
-    return rows
+    return [_decifrar_cliente(r) for r in rows]
+
+
+def marcar_contactado(user_id):
+    """O responsável já tratou do pedido: sai dos pendentes. Devolve True se havia pedido."""
+    conn = get_db_connection()
+    n = conn.execute("UPDATE clientes SET estado = 'contactado' WHERE user_id = ? AND estado = 'novo'",
+                     (str(user_id),)).rowcount
+    conn.commit()
+    conn.close()
+    return n > 0
 
 def obter_processo_ativo(cliente_id):
     conn = get_db_connection(cliente_id)
@@ -177,7 +195,7 @@ def obter_dado_parcial(user_id, campo):
 def finalizar_dados_cliente(user_id):
     """Marca dados como completos"""
     conn = get_db_connection(user_id)
-    conn.execute("UPDATE clientes SET data_registo = datetime('now') WHERE user_id = ?", (user_id,))
+    conn.execute("UPDATE clientes SET data_registo = datetime('now'), estado = 'novo' WHERE user_id = ?", (user_id,))
     conn.commit()
     conn.close()
 

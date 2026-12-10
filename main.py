@@ -9,6 +9,7 @@ from telegram.ext import Application, MessageHandler, filters, ContextTypes, Cal
 from telegram.constants import ChatAction
 
 from audio_handler import processar_chamada_sofia
+import admin_menu
 import atendimento
 from language_selector import get_language_keyboard
 from admin_menu import (
@@ -28,14 +29,8 @@ scheduler = AsyncIOScheduler()
 # Função para enviar lista de clientes pendentes ao responsável
 async def enviar_lista_pendentes(bot):
     admin_id = oficina.atual().admin_id
-    rows = db.obter_usuarios_pendentes()
-    if not rows:
-        await bot.send_message(chat_id=admin_id, text="Patrão, nao ha pedidos pendentes.")
-        return
-    resumo = "PEDIDOS PENDENTES\n\n"
-    for uid, msg in rows:
-        resumo += f"ID {uid}: {msg[:50]}...\n"
-    await bot.send_message(chat_id=admin_id, text=resumo)
+    pedidos = await asyncio.to_thread(db.obter_usuarios_pendentes)
+    await bot.send_message(chat_id=admin_id, text=admin_menu.texto_pendentes(pedidos))
 
 load_dotenv()
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)

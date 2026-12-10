@@ -161,7 +161,8 @@ def processar_chamada_sofia(audio_bytes=None, user_id=None, role="cliente", text
             pendentes = obter_usuarios_pendentes()
             if pendentes:
                 historico = [
-                    {"role": "user", "content": f"Pendentes: {', '.join([str(p) for p in pendentes])}"}
+                    {"role": "user", "content": "Pedidos pendentes: " + "; ".join(
+                        f"{p.get('nome') or '?'} ({p.get('assunto') or 'sem assunto'})" for p in pendentes)}
                 ]
             else:
                 historico = [

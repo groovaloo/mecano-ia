@@ -15,6 +15,7 @@ from cryptography.fernet import Fernet
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import admin_menu  # noqa: E402
+import atendimento  # noqa: E402
 import cifra  # noqa: E402
 import db  # noqa: E402
 import main  # noqa: E402
@@ -56,6 +57,8 @@ class Base(unittest.TestCase):
         self.addCleanup(env.stop)
         oficina.carregar()
         self.addCleanup(oficina._registo.clear)
+        for estado in (atendimento.user_languages, atendimento.data_question_shown):  # memória entre testes
+            estado._todos.clear()
         db.init_dbs()
         self.a, self.b = oficina.obter(A), oficina.obter(B)
 

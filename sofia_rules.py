@@ -1,7 +1,7 @@
 from typing import Literal, Tuple, List, Optional
 import re
 from notifications import disparar_aviso
-from db import list_messages
+from db import list_messages, obter_dados_parciais
 import tier_config
 
 Contexto = Literal["FORA_DE_HORARIO", "DENTRO_DE_HORARIO"]
@@ -17,74 +17,63 @@ def _norm(t: str) -> str:
 
 def _tem_dados_completos(user_id: str) -> Tuple[bool, List[str]]:
     """
-    Verifica se a conversa tem Nome, Matrícula e Telemóvel.
-    Retorna (True, []) se tiver todos, ou (False, [dados_em_falta]) se faltar algo.
+    Verifica se há Nome e Telemóvel para a oficina poder contactar o cliente.
+    Primeiro os dados guardados pelo fluxo fixo (base de dados); se faltarem, procura nas mensagens.
+    Retorna (True, []) se tiver tudo, ou (False, [dados_em_falta]).
     """
     if not user_id:
-        return (False, ["Nome", "Matrícula", "Telemóvel"])
-    
-    rows = list_messages(user_id, limit=20)  # Busca mais mensagens para ter contexto completo
-    texto_completo = " ".join([r['text'].lower() for r in rows])
-    
-    tem_nome = False
-    tem_matricula = False
-    tem_telemovel = False
-    
-    # Deteta Nome (procura por padrões comuns de nomes próprios ou frases como "o meu nome é", "chamo-me")
-    frases_nome = ["o meu nome é", "chamo-me", "sou o", "sou a", "nome:", "chamo", "meu nome", "nome completo"]
-    if any(x in texto_completo for x in frases_nome):
-        tem_nome = True
-    # Também verifica se há palavras que parecem nomes completos (2+ palavras maiúsculas seguidas)
-    for r in rows:
-        text = r['text']
-        # Procura padrões como "João Silva", "Maria Santos", etc. (nome próprio + apelido)
-        words = text.split()
-        # Verifica se há pelo menos 2 palavras com mais de 2 caracteres começadas por maiúscula
-        palavras_maiusculas = [w for w in words if len(w) > 2 and w[0].isupper() and w[1:].islower()]
-        if len(palavras_maiusculas) >= 2:
-            tem_nome = True
-            break
-    
-    # Deteta Matrícula (formato português: XX-XX-XX ou XX XX XX ou padrões similares)
-    padrao_matricula = r'\b[A-Z]{2}[- ]?\d{2}[- ]?\d{2}\b|\b\d{2}[- ]?[A-Z]{2}[- ]?\d{2}\b'
-    texto_upper = texto_completo.upper()
-    if re.search(padrao_matricula, texto_upper):
-        tem_matricula = True
-    # Também procura pela palavra "matrícula" seguida de algo que pareça uma matrícula
-    for r in rows:
-        text_lower = r['text'].lower()
-        if "matrícula" in text_lower:
-            # Verifica se há algo que pareça uma matrícula na mesma mensagem
-            text_upper_msg = r['text'].upper()
-            if re.search(padrao_matricula, text_upper_msg) or re.search(r'\b[A-Z]{2}\d{2}[A-Z]{2}\d{2}\b', text_upper_msg):
-                tem_matricula = True
-                break
-    
-    # Deteta Telemóvel (números de telefone portugueses: 9 dígitos começando por 9, ou padrões com +351)
-    texto_sem_espacos = texto_completo.replace(" ", "").replace("-", "").replace(".", "")
-    padrao_telefone = r'\b9\d{8}\b|\+351\s?9\d{8}\b|\b\d{9}\b'
-    if re.search(padrao_telefone, texto_sem_espacos):
-        tem_telemovel = True
-    # Também procura pela palavra "telemóvel" ou "telefone" seguida de número na mesma mensagem
-    for r in rows:
-        text_lower = r['text'].lower()
-        if any(x in text_lower for x in ["telemóvel", "telefone", "contacto", "telefone:", "telemóvel:"]):
-            text_sem_esp = r['text'].replace(" ", "").replace("-", "").replace(".", "")
-            if re.search(r'9\d{8}|\d{9}', text_sem_esp):
-                tem_telemovel = True
-                break
-    
+        return (False, ["Nome", "Telemóvel"])
+
+    dados = obter_dados_parciais(user_id) or {}
+    tem_nome = bool(dados.get("nome"))
+    tem_telemovel = bool(dados.get("telemovel"))
+
+    if not (tem_nome and tem_telemovel):
+        rows = list_messages(user_id, limit=20)
+        texto_completo = " ".join([r['text'].lower() for r in rows])
+        if not tem_nome:
+            frases_nome = ["o meu nome é", "chamo-me", "sou o", "sou a", "nome:", "chamo", "meu nome", "nome completo",
+                           "my name is", "i am ", "i'm "]
+            tem_nome = any(x in texto_completo for x in frases_nome) or any(
+                len([w for w in r['text'].split() if len(w) > 2 and w[0].isupper() and w[1:].islower()]) >= 2
+                for r in rows)
+        if not tem_telemovel:
+            texto_sem_espacos = texto_completo.replace(" ", "").replace("-", "").replace(".", "")
+            tem_telemovel = bool(re.search(r'(?:\+351)?9\d{8}|\d{9}', texto_sem_espacos))
+
     faltam = []
     if not tem_nome:
         faltam.append("Nome")
-    if not tem_matricula:
-        faltam.append("Matrícula")
     if not tem_telemovel:
         faltam.append("Telemóvel")
-    
     return (len(faltam) == 0, faltam)
 
-def aplica_regras_finas(user_text: str, raw_reply: str, contexto: Contexto, user_id: Optional[str] = None) -> str:
+
+_TEXTOS = {
+    "pt": {
+        "precos": "Os preços dependem do estado e tipo de veículo. Para obter um orçamento personalizado, o melhor será contactar-nos diretamente pelo telefone {telefone}.",
+        "marcacao": "Não posso confirmar marcações. O responsável vai contactar para combinar o dia e a hora.",
+        "falta_um": "Antes de podermos contactar, preciso do seu {dado}. Pode partilhar, por favor?",
+        "faltam": "Antes de podermos contactar, preciso de: {dados}. Pode partilhar esses dados, por favor?",
+        "morada": "Estamos em {morada}.",
+        "dados": {"Nome": "Nome", "Telemóvel": "Telemóvel"},
+        "sem_morada": "localização não disponível",
+    },
+    "en": {
+        "precos": "Prices depend on the vehicle and its condition. For a personalised quote, please call us on {telefone}.",
+        "marcacao": "I cannot confirm appointments. The team will contact you to agree the day and time.",
+        "falta_um": "Before we can contact you, I need your {dado}. Could you share it, please?",
+        "faltam": "Before we can contact you, I need: {dados}. Could you share them, please?",
+        "morada": "We are at {morada}.",
+        "dados": {"Nome": "Name", "Telemóvel": "Mobile number"},
+        "sem_morada": "address not available",
+    },
+}
+
+
+def aplica_regras_finas(user_text: str, raw_reply: str, contexto: Contexto, user_id: Optional[str] = None,
+                        idioma: str = "pt") -> str:
+    t = _TEXTOS.get(idioma, _TEXTOS["pt"])
     # LIMPEZA DE FORMATACAO - GPT insiste em usar markdown apesar da instrucao
     # Remover asteriscos (bold/italic)
     raw_reply = raw_reply.replace('**', '').replace('__', '').replace('*', '').replace('`', '')
@@ -107,20 +96,25 @@ def aplica_regras_finas(user_text: str, raw_reply: str, contexto: Contexto, user
         r'aproximadamente \d+',        # "aproximadamente 100"
         r'custa\w* \d+',              # "custa 100", "custam 200"
         r'pre[cç]o\w* (?:de |)\d+',   # "preco de 100", "precos 100"
+        r'\bcosts? \d+',               # "costs 100"
+        r'\bprices? (?:of |is |)\d+',  # "price of 100"
+        r'\b(?:around|about|approximately) \d+ ?(?:eur|euros|\u20ac)',
+        r'\bbetween \d+ and \d+',      # "between 80 and 120"
+        r'\bstarting (?:at|from) \d+', # "starting at 50"
     ]
     for padrao in padroes_preco:
         if re.search(padrao, reply_lower):
             oficina_id = tier_config.get_oficina_atual()
             oficina = tier_config.get_oficina_config(oficina_id)
             telefone = oficina.get("telefone", "da oficina") if oficina else "da oficina"
-            return f"Os preços dependem do estado e tipo de veículo. Para obter um orçamento personalizado, o melhor será contactar-nos diretamente pelo telefone {telefone}."
+            return t["precos"].format(telefone=telefone)
     
     # A Sofia não marca nada: uma resposta que afirme uma marcação é substituída
     if _AFIRMA_MARCACAO.search(reply_lower):
         disparar_aviso(f"O cliente disse: '{user_text}'\n\nFalta combinar a marcação.")
         if re.search(r"\b(booked|booking|scheduled|appointment)\b", reply_lower):
-            return "I cannot confirm appointments. The team will contact you to agree the day and time."
-        return "Não posso confirmar marcações. O responsável vai contactar para combinar o dia e a hora."
+            return _TEXTOS["en"]["marcacao"]
+        return t["marcacao"]
     
     # Detetar se o cliente está a dar dados ou a pedir marcação
     gatilhos_aviso = ["marcar", "revisão", "revisao", "matrícula", "matrícula é", "telemóvel", "marcação", "agendar"]
@@ -130,22 +124,22 @@ def aplica_regras_finas(user_text: str, raw_reply: str, contexto: Contexto, user
         disparar_aviso(f"O cliente disse: '{user_text}'\n\nA Sofia respondeu: '{raw_reply}'")
 
     # Só promete contacto quando há dados para contactar
-    vai_ligar_triggers = ["vou ligar", "vamos ligar", "ligo", "contacto", "vou contactar", "contactamos"]
+    vai_ligar_triggers = ["vou ligar", "vamos ligar", "ligo", "contacto", "vou contactar", "contactamos",
+                          "will call", "call you", "contact you", "get in touch"]
     if any(trigger in reply_lower for trigger in vai_ligar_triggers):
         tem_todos, faltam = _tem_dados_completos(user_id)
         if not tem_todos:
             # Remove a parte sobre ligar e pede os dados em falta
-            faltam_str = ", ".join(faltam)
-            if len(faltam) == 1:
-                return f"Antes de podermos contactar, preciso do seu {faltam_str.lower()}. Pode partilhar, por favor?"
-            else:
-                return f"Antes de podermos contactar, preciso de: {faltam_str}. Pode partilhar esses dados, por favor?"
+            nomes = [t["dados"][f] for f in faltam]
+            if len(nomes) == 1:
+                return t["falta_um"].format(dado=nomes[0].lower())
+            return t["faltam"].format(dados=", ".join(nomes))
     
     # Regras de resposta automática (Morada/Horário)
-    if any(x in user_txt for x in ["morada", "onde fica"]):
+    if any(x in user_txt for x in ["morada", "onde fica", "address", "where are you"]):
         oficina_id = tier_config.get_oficina_atual()
         oficina = tier_config.get_oficina_config(oficina_id)
-        morada = oficina.get("morada", "localização não disponível") if oficina else "localização não disponível"
-        return f"Estamos em {morada}."
+        morada = (oficina or {}).get("morada") or t["sem_morada"]
+        return t["morada"].format(morada=morada)
 
     return raw_reply

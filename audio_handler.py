@@ -1,6 +1,8 @@
 import os
 import re
 import tempfile
+import unicodedata
+import logging
 from openai import OpenAI
 import httpx
 from sofia_brain import gera_resposta
@@ -9,6 +11,8 @@ from db import update_session_after_message, list_messages, obter_usuarios_pende
 from time_context import get_time_context
 from datetime import time
 import tier_config
+
+log = logging.getLogger(__name__)
 
 
 def limpar_texto_para_voz(texto: str) -> str:
@@ -31,14 +35,19 @@ def limpar_texto_para_voz(texto: str) -> str:
 
 
 def detectar_idioma_texto(texto: str) -> str:
-    """Detecta idioma do texto por heuristica simples. Retorna 'en' ou 'pt'."""
-    t = texto.lower().strip()
+    """Detecta idioma do texto por heuristica simples. Retorna 'en', 'pt' ou None (não se sabe).
+
+    Os acentos são tirados antes de comparar ("não" conta como "nao"). Palavras iguais nas duas
+    línguas ("ok", "no") não decidem nada: devolvem None e a conversa fica no idioma que tinha.
+    """
+    t = unicodedata.normalize("NFKD", texto.lower().strip())
+    t = "".join(c for c in t if not unicodedata.combining(c))
     
     # Frases curtas comuns - match exacto ou quase exacto
     en_short = ['bye', 'bye bye', 'goodbye', 'good bye', 'see you', 'thanks', 'thank you', 
                 'hello', 'hi', 'hey', 'ok thanks', 'ok thank you', 'cheers', 'take care',
                 'good morning', 'good afternoon', 'good evening', 'good night',
-                'yes', 'no', 'ok', 'sure', 'great', 'perfect', 'nice', 'cool']
+                'yes', 'sure', 'great', 'perfect', 'nice', 'cool']
     pt_short = ['adeus', 'ate logo', 'ate ja', 'obrigado', 'obrigada', 'ola', 'bom dia',
                 'boa tarde', 'boa noite', 'tchau', 'xau', 'sim', 'nao', 'ok obrigado',
                 'ok obrigada', 'ate breve', 'ate amanha', 'muito obrigado', 'muito obrigada']
@@ -204,7 +213,7 @@ def processar_chamada_sofia(audio_bytes=None, user_id=None, role="cliente", text
 
         # Aplica as regras finas (verifica dados, bloqueia agendamentos, etc.)
         if role != "patrão":  # filtros de preços e avisos são para clientes
-            res_texto = aplica_regras_finas(texto_utilizador, res_texto, contexto, user_id)
+            res_texto = aplica_regras_finas(texto_utilizador, res_texto, contexto, user_id, idioma=idioma or "pt")
 
         update_session_after_message(user_id, res_texto, 'assistant')
 
@@ -223,6 +232,17 @@ def processar_chamada_sofia(audio_bytes=None, user_id=None, role="cliente", text
         except Exception as e:
             print(f"Erro no audio (TTS): {e}", flush=True)
             return res_texto
-    except Exception as e:
-        print(f"Erro no audio: {e}", flush=True)
-        return "Erro no processamento do audio."
+    except Exception:
+        log.exception("Falha ao responder ao cliente %s", user_id)
+        return _sem_resposta(idioma)
+
+
+def _sem_resposta(idioma=None) -> str:
+    """Resposta quando a IA não está disponível (sem chave, sem rede, erro do fornecedor)."""
+    try:
+        telefone = (tier_config.get_oficina_config(tier_config.get_oficina_atual()) or {}).get("telefone")
+    except Exception:
+        telefone = None
+    if idioma == "en":
+        return "I can't answer right now. Please try again later" + (f" or call us on {telefone}." if telefone else ".")
+    return "De momento não consigo responder. Tente mais tarde" + (f" ou ligue-nos para o {telefone}." if telefone else ".")

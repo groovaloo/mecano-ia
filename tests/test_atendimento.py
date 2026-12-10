@@ -89,13 +89,23 @@ class Atendimento(Base):
         self.assertEqual(r.voz, b"opus")
         self.assertEqual(ia.call_args.kwargs["audio_bytes"], b"ogg")
 
-    @unittest.expectedFailure  # erro 4: sem chave da OpenAI, o texto recebe "Erro no processamento do audio"
     def test_sem_chave_o_texto_nao_fala_de_audio(self):
         self.registar()
-        with oficina.usar(self.a), mock.patch.dict(os.environ, {"OPENAI_API_KEY": ""}):
-            resposta = audio_handler.processar_chamada_sofia(texto_utilizador="olá", user_id="5",
-                                                             role="cliente", idioma="pt")
-        self.assertNotIn("audio", resposta.lower())
+        for idioma, inicio in (("pt", "De momento não consigo responder"), ("en", "I can't answer right now")):
+            with oficina.usar(self.a), mock.patch.dict(os.environ, {"OPENAI_API_KEY": ""}), \
+                    self.assertLogs("audio_handler", "ERROR"):
+                resposta = audio_handler.processar_chamada_sofia(texto_utilizador="olá", user_id="5",
+                                                                 role="cliente", idioma=idioma)
+            self.assertTrue(resposta.startswith(inicio), resposta)
+            self.assertIn("+351 262 123 456", resposta)
+
+    def test_as_guardas_recebem_o_idioma_do_cliente(self):
+        self.registar()
+        with oficina.usar(self.a), mock.patch.object(audio_handler, "OpenAI"), \
+                mock.patch.object(audio_handler, "gera_resposta", return_value="It costs 100 euros."):
+            resposta = audio_handler.processar_chamada_sofia(texto_utilizador="how much?", user_id="5",
+                                                             role="cliente", idioma="en")
+        self.assertTrue(resposta.startswith("Prices depend"), resposta)
 
 
 class Idioma(unittest.TestCase):
@@ -105,11 +115,9 @@ class Idioma(unittest.TestCase):
         for texto, idioma in casos.items():
             self.assertEqual(audio_handler.detectar_idioma_texto(texto), idioma, texto)
 
-    @unittest.expectedFailure  # erro 3: "ok" muda a conversa para inglês
     def test_ok_nao_muda_o_idioma(self):
         self.assertIsNone(audio_handler.detectar_idioma_texto("ok"))
 
-    @unittest.expectedFailure  # erro 3: palavras com acento não são reconhecidas
     def test_palavras_com_acento(self):
         for texto in ("não", "olá", "até amanhã"):
             self.assertEqual(audio_handler.detectar_idioma_texto(texto), "pt", texto)

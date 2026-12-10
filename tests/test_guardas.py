@@ -21,9 +21,9 @@ HORARIO = "DENTRO_DE_HORARIO"
 
 
 class Guardas(Base):
-    def regra(self, pergunta, resposta, user_id="1"):
+    def regra(self, pergunta, resposta, user_id="1", idioma="pt"):
         with oficina.usar(self.a), mock.patch.object(sofia_rules, "disparar_aviso") as aviso:
-            final = sofia_rules.aplica_regras_finas(pergunta, resposta, HORARIO, user_id)
+            final = sofia_rules.aplica_regras_finas(pergunta, resposta, HORARIO, user_id, idioma=idioma)
         return final, aviso
 
     # --- preços -------------------------------------------------------------
@@ -40,10 +40,16 @@ class Guardas(Base):
         final, _ = self.regra("tenho um carro de 2015", texto)
         self.assertEqual(final, texto)
 
-    @unittest.expectedFailure  # erro 1: cliente em inglês recebe a resposta dos preços em português
     def test_preco_em_ingles_responde_em_ingles(self):
-        final, _ = self.regra("how much is it?", "It costs 100 euros.")
-        self.assertNotIn("Os preços", final)
+        for resposta in ("It costs 100 euros.", "It costs 90.", "Between 80 and 120, it depends.",
+                         "Starting at 50 for the basic service."):
+            final, _ = self.regra("how much is it?", resposta, idioma="en")
+            self.assertTrue(final.startswith("Prices depend"), resposta)
+            self.assertIn("+351 262 123 456", final)
+
+    def test_morada_em_ingles(self):
+        final, _ = self.regra("what is your address?", "In the centre.", idioma="en")
+        self.assertEqual(final, "We are at Rua Exemplo, 1, Cidade.")
 
     # --- formatação ---------------------------------------------------------
     def test_tira_markdown_e_listas_numeradas(self):
@@ -74,16 +80,23 @@ class Guardas(Base):
                 df.validate_and_save_data(user_id, texto, estado, "pt")
         return user_id
 
-    @unittest.expectedFailure  # erro 2: volta a pedir nome e telefone que o cliente já deu
     def test_nao_volta_a_pedir_dados_ja_dados(self):
         uid = self._cliente_com_dados()
         texto = "A nossa equipa entra em contacto consigo amanhã."
         final, _ = self.regra("obrigado", texto, uid)
         self.assertEqual(final, texto)
 
+    def test_dados_ja_dados_em_ingles(self):
+        uid = self._cliente_com_dados()
+        texto = "Our team will contact you tomorrow."
+        final, _ = self.regra("thanks", texto, uid, idioma="en")
+        self.assertEqual(final, texto)
+
     def test_sem_dados_nao_promete_contacto(self):
         final, _ = self.regra("obrigado", "Vou contactar o senhor amanhã.", "99")
-        self.assertIn("Antes de podermos contactar", final)
+        self.assertEqual(final, "Antes de podermos contactar, preciso de: Nome, Telemóvel. Pode partilhar esses dados, por favor?")
+        final, _ = self.regra("thanks", "We will call you tomorrow.", "99", idioma="en")
+        self.assertEqual(final, "Before we can contact you, I need: Name, Mobile number. Could you share them, please?")
 
 
 if __name__ == "__main__":

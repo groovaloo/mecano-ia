@@ -9,11 +9,8 @@ from telegram.ext import Application, MessageHandler, filters, ContextTypes, Cal
 from telegram.constants import ChatAction
 
 from audio_handler import processar_chamada_sofia
-import deterministic_flow as df
-from language_selector import (
-    get_language_selection_message, 
-    get_language_keyboard
-)
+import atendimento
+from language_selector import get_language_keyboard
 from admin_menu import (
     get_admin_menu_keyboard,
     processar_admin_callback,
@@ -45,10 +42,7 @@ logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s
 logging.getLogger("httpx").setLevel(logging.WARNING)  # o URL do httpx contém o token do bot
 logger = logging.getLogger(__name__)
 
-# Armazenar idiomas escolhidos pelos utilizadores
-user_languages = oficina.PorOficina()
-# Rastrear se a pergunta de dados ja foi mostrada ao utilizador
-data_question_shown = oficina.PorOficina()
+# Idioma e fluxo fixo do cliente: em atendimento.py (igual para Telegram e WhatsApp)
 # Rastrear se admin esta a esperar matricula para procurar carro
 admin_waiting_matricula = oficina.PorOficina()
 # Rastrear se admin esta a esperar nome para procurar cliente
@@ -112,21 +106,11 @@ async def handle_language_selection(update: Update, context: ContextTypes.DEFAUL
     user_id = str(query.from_user.id)
     language = query.data.split("_")[1]  # lang_pt -> pt, lang_en -> en
     
-    # Armazenar idioma
-    user_languages[user_id] = language
-    db.criar_ou_atualizar_cliente_idioma(user_id, language)
-    
-    # Criar registo inicial na BD
-    df.criar_registo_inicial(user_id, language)
-    
-    # Confirmar idioma na msg original (substitui botoes)
-    idioma_texto = "Idioma: Portugues" if language == "pt" else "Language: English"
-    await query.edit_message_text(idioma_texto)
-
-    # INICIAR FLUXO DETERMINÍSTICO - Pedir nome primeiro
-    data_question_shown[user_id] = True
-    primeira_pergunta = df.get_next_question(df.WAITING_NAME, language)
-    await context.bot.send_message(chat_id=query.from_user.id, text=primeira_pergunta)
+    respostas = atendimento.escolher_idioma(user_id, language)
+    # Confirmar idioma na msg original (substitui botoes) e pedir o nome
+    await query.edit_message_text(respostas[0].texto)
+    for r in respostas[1:]:
+        await context.bot.send_message(chat_id=query.from_user.id, text=r.texto)
 
 async def apagar_espera(context, chat_id, msg_espera):
     """Apaga a mensagem de espera se existir"""
@@ -217,84 +201,22 @@ async def responder(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(resposta, reply_markup=keyboard)
             return
 
-        # 2. VERIFICAR SE É PRIMEIRO ACESSO (sem idioma)
-        idioma_db = db.obter_idioma_cliente(user_id)
-
-        if not idioma_db:
-            # Primeiro acesso - mostrar seleção de idioma
-            await apagar_espera(context, update.effective_chat.id, msg_espera)
-            msg = get_language_selection_message()
-            keyboard = get_language_keyboard()
-            await update.message.reply_text(msg, reply_markup=keyboard)
-            return
-
-        # Cliente já tem idioma
-        user_languages[user_id] = idioma_db
-
-        # 3. VERIFICAR SE CLIENTE JÁ TEM DADOS COMPLETOS (nome + telemovel + assunto)
-        state, dados_cliente = df.get_user_state(user_id, idioma_db)
-        cliente_registado = dados_cliente and dados_cliente.get('nome') and dados_cliente.get('telemovel') and dados_cliente.get('assunto')
-
-        if not cliente_registado:
-            # CLIENTE NOVO ou EM PROCESSO - verificar fluxo determinístico
-            deterministic_complete = df.is_deterministic_complete(user_id)
-
-            if not deterministic_complete:
-                state, _ = df.get_user_state(user_id, idioma_db)
-
-                # Se estado e WAITING_NAME e pergunta ainda nao foi mostrada
-                if state == df.WAITING_NAME and user_id not in data_question_shown:
-                    df.criar_registo_inicial(user_id, idioma_db)
-                    primeira_pergunta = df.get_next_question(df.WAITING_NAME, idioma_db)
-                    data_question_shown[user_id] = True
-                    await apagar_espera(context, update.effective_chat.id, msg_espera)
-                    await update.message.reply_text(primeira_pergunta)
-                    return
-
-                # BLOQUEAR AUDIO durante fluxo determinístico
-                if update.message.voice:
-                    blocked_msg = "Por favor, use texto para responder as perguntas." if idioma_db == "pt" else "Please use text to answer the questions."
-                    await apagar_espera(context, update.effective_chat.id, msg_espera)
-                    await update.message.reply_text(blocked_msg)
-                    return
-
-                # Processar dados deterministicos (nome, telefone, assunto)
-                new_state, response = df.validate_and_save_data(user_id, msg_texto, state, idioma_db)
-                await apagar_espera(context, update.effective_chat.id, msg_espera)
-                await update.message.reply_text(response)
-                return
-
-            # 4. FLUXO DETERMINISTICO COMPLETO - Limpar flag
-            if user_id in data_question_shown:
-                del data_question_shown[user_id]
-
-        # 5. CONVERSA NORMAL com Sofia
-        role = "cliente"
-        idioma_cliente = user_languages.get(user_id, idioma_db)
-
-        from audio_handler import detectar_idioma_texto
-        if msg_texto:
-            idioma_detectado = detectar_idioma_texto(msg_texto)
-            if idioma_detectado:
-                idioma_cliente = idioma_detectado
-
+        # 2. CLIENTE: a conversa é a mesma em todos os canais (atendimento.py)
+        audio = None
         if update.message.voice:
             file = await context.bot.get_file(update.message.voice.file_id)
-            input_data = bytes(await file.download_as_bytearray())
-            resposta = await asyncio.to_thread(processar_chamada_sofia, audio_bytes=input_data, user_id=user_id, role=role, idioma=idioma_cliente)
-            await apagar_espera(context, update.effective_chat.id, msg_espera)
-            if isinstance(resposta, bytes):
-                audio_io = BytesIO(resposta)
+            audio = bytes(await file.download_as_bytearray())
+        respostas = await asyncio.to_thread(atendimento.atender, user_id, msg_texto, audio)
+        await apagar_espera(context, update.effective_chat.id, msg_espera)
+        for r in respostas:
+            if r.escolher_idioma:
+                await update.message.reply_text(r.texto, reply_markup=get_language_keyboard())
+            elif r.voz is not None:
+                audio_io = BytesIO(r.voz)
                 audio_io.name = "sofia_resposta.ogg"
                 await update.message.reply_voice(voice=audio_io)
             else:
-                await update.message.reply_text(resposta)
-            return
-
-        # Texto normal
-        resposta = await asyncio.to_thread(processar_chamada_sofia, texto_utilizador=msg_texto, user_id=user_id, role=role, idioma=idioma_cliente)
-        await apagar_espera(context, update.effective_chat.id, msg_espera)
-        await update.message.reply_text(resposta)
+                await update.message.reply_text(r.texto)
 
     except Exception as e:
         logger.error(f"ERRO: {e}", exc_info=True)

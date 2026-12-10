@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sofia · Mecano IA: secretária virtual para oficinas</title>
+<meta name="description" content="Sofia atende os clientes da oficina no Telegram, por texto ou voz, recolhe os dados e avisa o responsável. Não inventa preços nem confirma marcações.">
+<style>
+  :root {
+    --fundo: #111214; --cartao: #1b1d21; --linha: #2c2f35; --texto: #eceef1; --suave: #a7adb7;
+    --vermelho: #e2343a; --verde: #2f8f5b; --bolha-cliente: #2f6f4a; --bolha-sofia: #26292e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fundo); color: var(--texto); font: 18px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: #ff8a8e; }
+  a:focus-visible, button:focus-visible { outline: 3px solid #ffd166; outline-offset: 3px; }
+  .largura { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  header { border-bottom: 1px solid var(--linha); }
+  header .largura { display: flex; align-items: center; justify-content: space-between; height: 68px; }
+  .marca { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; color: var(--texto); text-decoration: none; }
+  .marca span.m { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #000; border: 3px solid var(--vermelho); font-size: 16px; }
+  nav a { margin-left: 22px; color: var(--suave); text-decoration: none; }
+  nav a:hover { color: var(--texto); }
+  .hero { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 48px; align-items: center; padding: 64px 0; }
+  h1 { font-size: clamp(32px, 5vw, 50px); line-height: 1.15; margin: 0 0 18px; }
+  h1 em { font-style: normal; color: var(--vermelho); }
+  h2 { font-size: 30px; margin: 0 0 22px; }
+  h3 { font-size: 20px; margin: 0 0 8px; }
+  .lead { font-size: 20px; color: var(--suave); margin: 0 0 26px; }
+  .botoes { display: flex; flex-wrap: wrap; gap: 14px; }
+  .botao { display: inline-block; padding: 13px 22px; border-radius: 10px; background: var(--vermelho); color: #fff; font-weight: 600; text-decoration: none; }
+  .botao.secundario { background: transparent; border: 1px solid var(--linha); color: var(--texto); }
+  .telemovel { background: #000; border: 1px solid var(--linha); border-radius: 34px; padding: 18px 14px; box-shadow: 0 30px 60px rgba(0,0,0,.45); }
+  .topo-chat { display: flex; align-items: center; gap: 10px; padding: 4px 8px 14px; border-bottom: 1px solid var(--linha); margin-bottom: 12px; }
+  .topo-chat .m { width: 30px; height: 30px; font-size: 13px; }
+  .topo-chat small { display: block; color: var(--suave); font-size: 13px; line-height: 1.2; }
+  .chat { display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.45; }
+  .bolha { max-width: 85%; padding: 8px 12px; border-radius: 14px; white-space: pre-line; }
+  .cliente { align-self: flex-end; background: var(--bolha-cliente); border-bottom-right-radius: 4px; }
+  .sofia { align-self: flex-start; background: var(--bolha-sofia); border-bottom-left-radius: 4px; }
+  .nota-chat { color: var(--suave); font-size: 13px; text-align: center; margin-top: 10px; }
+  section { padding: 56px 0; border-top: 1px solid var(--linha); }
+  .grelha { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+  .cartao { background: var(--cartao); border: 1px solid var(--linha); border-radius: 14px; padding: 22px; }
+  .cartao p { margin: 0; color: var(--suave); }
+  ul.lista { margin: 0; padding-left: 20px; color: var(--suave); }
+  ul.lista li { margin-bottom: 6px; }
+  .estado { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+  .etiqueta { display: inline-block; font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 99px; margin-bottom: 10px; }
+  .ok { background: rgba(47,143,91,.2); color: #7fd6a4; }
+  .curso { background: rgba(255,209,102,.15); color: #ffd166; }
+  footer { border-top: 1px solid var(--linha); padding: 30px 0 46px; color: var(--suave); font-size: 15px; }
+  @media (max-width: 820px) { .hero { grid-template-columns: 1fr; padding: 40px 0; } nav a:not(:last-child) { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="largura">
+    <a class="marca" href="#"><span class="m" aria-hidden="true">M</span> Mecano IA</a>
+    <nav aria-label="Secções">
+      <a href="#o-que-faz">O que faz</a>
+      <a href="#estado">Estado</a>
+      <a href="https://github.com/groovaloo/mecano-ia">Código no GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="largura hero">
+    <div>
+      <h1>Sofia, a secretária virtual <em>da oficina</em></h1>
+      <p class="lead">Atende os clientes no Telegram, a qualquer hora, por texto ou por voz. Recolhe os dados, responde às dúvidas e avisa o responsável. Não inventa preços nem confirma marcações: isso fica para uma pessoa.</p>
+      <div class="botoes">
+        <a class="botao" href="https://github.com/groovaloo/mecano-ia">Ver o código</a>
+        <a class="botao secundario" href="#estado">O que já funciona</a>
+      </div>
+    </div>
+    <figure class="telemovel" aria-label="Exemplo de conversa com a Sofia">
+      <div class="topo-chat"><span class="marca"><span class="m" aria-hidden="true">M</span></span>
+        <div><strong>Sofia</strong><small>Mecânica Demonstração (oficina fictícia)</small></div></div>
+      <div class="chat">
+        <div class="bolha cliente">Boa tarde, queria marcar uma revisão.</div>
+        <div class="bolha sofia">Para podermos ajudá-lo, precisamos de alguns dados por escrito.
+
+Diga-me o seu nome, por favor?</div>
+        <div class="bolha cliente">Ana Exemplo</div>
+        <div class="bolha sofia">Qual o seu número de telefone, por favor? (por escrito)</div>
+        <div class="bolha cliente">912 345 678</div>
+        <div class="bolha sofia">Óptimo! Indique-nos o motivo do seu contacto. (por escrito)</div>
+        <div class="bolha cliente">Revisão dos 30 000 km.</div>
+        <div class="bolha sofia">Muito obrigado! Registei os seus dados. Será contactado brevemente.</div>
+        <div class="bolha cliente">E quanto fica, mais ou menos?</div>
+        <div class="bolha sofia">Os preços dependem do estado e tipo de veículo. Para obter um orçamento personalizado, o melhor será contactar-nos diretamente pelo telefone +351 262 000 111.</div>
+      </div>
+      <figcaption class="nota-chat">Frases tiradas do código da Sofia; dados fictícios. Na última resposta, se o modelo de IA tentar dar um preço, o código troca a resposta por esta.</figcaption>
+    </figure>
+  </div>
+
+  <section>
+    <div class="largura">
+      <h2>O problema</h2>
+      <div class="grelha">
+        <div class="cartao"><h3>Chamadas perdidas</h3><p>Com a equipa a trabalhar nos carros, o telefone fica muitas vezes por atender.</p></div>
+        <div class="cartao"><h3>Mensagens acumuladas</h3><p>Pedidos que chegam fora de horas ficam à espera até alguém ter tempo.</p></div>
+        <div class="cartao"><h3>Pedidos esquecidos</h3><p>Pedidos de orçamento e de marcação perdem-se entre papéis e telemóveis.</p></div>
+        <div class="cartao"><h3>Trabalho administrativo</h3><p>Tempo gasto a anotar nomes e contactos em vez de reparar carros.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="o-que-faz">
+    <div class="largura">
+      <h2>O que faz</h2>
+      <div class="grelha">
+        <div class="cartao"><h3>Para o cliente</h3><ul class="lista">
+          <li>Primeiro um fluxo fixo e seguro: nome, telefone, assunto.</li>
+          <li>Depois conversa livre com IA, por texto ou mensagem de voz.</li>
+          <li>Português ou inglês.</li></ul></div>
+        <div class="cartao"><h3>Para o responsável</h3><ul class="lista">
+          <li>Aviso de cada pedido novo.</li>
+          <li>Menu de botões para ver pedidos e agenda.</li>
+          <li>Pode falar diretamente com a IA.</li></ul></div>
+        <div class="cartao"><h3>Segurança</h3><ul class="lista">
+          <li>Filtros no código travam preços inventados e marcações que não existem.</li>
+          <li>A Sofia só regista o pedido; quem marca é uma pessoa.</li>
+          <li>Nome, telefone e assunto dos clientes cifrados na base de dados.</li></ul></div>
+        <div class="cartao"><h3>Várias oficinas</h3><ul class="lista">
+          <li>Cada oficina com o seu bot, configuração e dados separados.</li>
+          <li>Juntar uma oficina: um ficheiro de configuração, sem mexer no código.</li>
+          <li>Ligação ao programa da oficina por MCP (demonstração, só leitura).</li></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="estado">
+    <div class="largura">
+      <h2>Estado</h2>
+      <div class="estado">
+        <div class="cartao"><span class="etiqueta ok">Funciona</span><ul class="lista">
+          <li>Telegram, com texto e voz.</li>
+          <li>Várias oficinas no mesmo sistema, com testes a confirmar que os dados não se misturam.</li>
+          <li>Desenvolvida e testada a partir do caso de uma oficina-piloto.</li></ul></div>
+        <div class="cartao"><span class="etiqueta curso">Em desenvolvimento</span><ul class="lista">
+          <li>WhatsApp.</li>
+          <li>Atendimento por telefone.</li>
+          <li>Ligação ao calendário da oficina.</li>
+          <li>Demonstração pública: volta com o WhatsApp.</li></ul></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="largura">Protótipo feito por Nuno Cunha · <a href="https://groovaloo.github.io/website-nuno/">portfólio</a> · código aberto (licença MIT) no <a href="https://github.com/groovaloo/mecano-ia">GitHub</a>.</div>
+</footer>
+</body>
+</html>

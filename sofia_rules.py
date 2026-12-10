@@ -113,7 +113,7 @@ def aplica_regras_finas(user_text: str, raw_reply: str, contexto: Contexto, user
             oficina_id = tier_config.get_oficina_atual()
             oficina = tier_config.get_oficina_config(oficina_id)
             telefone = oficina.get("telefone", "da oficina") if oficina else "da oficina"
-            return f"Os precos dependem do estado e tipo de veiculo. Para obter um orcamento personalizado, o melhor sera contactar-nos directamente pelo telefone {telefone}."
+            return f"Os preços dependem do estado e tipo de veículo. Para obter um orçamento personalizado, o melhor será contactar-nos diretamente pelo telefone {telefone}."
     
     # A Sofia não marca nada: uma resposta que afirme uma marcação é substituída
     if _AFIRMA_MARCACAO.search(reply_lower):

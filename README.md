@@ -50,10 +50,27 @@ Quando um cliente pede uma marcação ou deixa dados, a Sofia avisa o responsáv
 3. `python rodar_chave.py`
 4. Retirar a chave antiga.
 
+## Arquitetura
+Cada ficheiro tem uma só função:
+
+| Camada | Ficheiros |
+|---|---|
+| Canais | `main.py` (Telegram: cliente e menu do responsável, `admin_menu.py`) |
+| Atendimento | `atendimento.py` (idioma, fluxo fixo nome → telefone → assunto, `deterministic_flow.py`) |
+| Conversa | `conversa.py` (histórico, aberto/fechado, modelo, guardas, voz) |
+| Modelo | `sofia_brain.py` (instruções), `modelo.py` (OpenAI ou modelo local com `LLM_URL`, com tempo limite) |
+| Voz e idioma | `voz.py` (Whisper e TTS), `idioma.py` |
+| Guardas | `sofia_rules.py` (preços, marcações, morada, dados já dados; no idioma do cliente) |
+| Dados | `db.py` (SQLite por oficina, campos pessoais cifrados com `cifra.py`; pedidos novo/contactado) |
+| Configuração | `oficina.py` (oficinas/*.json validados ao arrancar), `horario.py` (feriados, aberto agora) |
+| Programa da oficina | `sistema.py` (MCP, só o responsável) |
+
+Os dados do cliente chegam ao modelo como dados (JSON) e não como instruções. Se o modelo falhar, o cliente recebe o telefone da oficina.
+
 ## Testes
 `python -m unittest discover -s tests`
 
-74 testes. Cobrem as guardas (preços, marcações, avisos, morada, sempre no idioma do cliente), a conversa com o cliente em `atendimento.py`, a deteção de idioma, a agenda do responsável (sem marcações duplas), a validação do horário de cada oficina e os pedidos pendentes (relatório diário e botão "Contactado"). Uma auditoria ao código (10/12/2026) encontrou 7 erros; cada um tem um teste e está corrigido.
+86 testes. Cobrem as guardas (preços, marcações, avisos, morada, sempre no idioma do cliente), a conversa com o cliente em `atendimento.py`, a deteção de idioma, a agenda do responsável (sem marcações duplas), a validação do horário de cada oficina e os pedidos pendentes (relatório diário e botão "Contactado"). Uma auditoria ao código (10/12/2026) encontrou 7 erros; cada um tem um teste e está corrigido.
 
 `python armadilhas.py` faz perguntas armadilha ao modelo verdadeiro, incluindo o **teste das batatas fritas** (pedir comida a uma oficina): as respostas são para ler.
 

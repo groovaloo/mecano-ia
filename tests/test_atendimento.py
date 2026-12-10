@@ -11,7 +11,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import atendimento  # noqa: E402
-import audio_handler  # noqa: E402
+import conversa  # noqa: E402
+import idioma as idiomas  # noqa: E402
+import modelo  # noqa: E402
 import db  # noqa: E402
 import oficina  # noqa: E402
 from test_oficinas import Base  # noqa: E402
@@ -19,7 +21,7 @@ from test_oficinas import Base  # noqa: E402
 
 class Atendimento(Base):
     def falar(self, texto, user_id="5", audio=None, ia="Resposta da IA"):
-        with oficina.usar(self.a), mock.patch.object(atendimento, "processar_chamada_sofia",
+        with oficina.usar(self.a), mock.patch.object(atendimento, "responder",
                                                      return_value=ia) as chamada:
             respostas = atendimento.atender(user_id, texto, audio)
         return respostas, chamada
@@ -86,24 +88,34 @@ class Atendimento(Base):
         self.registar()
         [r], ia = self.falar("", audio=b"ogg", ia=b"opus")
         self.assertEqual(r.voz, b"opus")
-        self.assertEqual(ia.call_args.kwargs["audio_bytes"], b"ogg")
+        self.assertEqual(ia.call_args.kwargs["audio"], b"ogg")
 
-    def test_sem_chave_o_texto_nao_fala_de_audio(self):
+    def test_sem_modelo_responde_com_o_telefone(self):
         self.registar()
-        for idioma, inicio in (("pt", "De momento não consigo responder"), ("en", "I can't answer right now")):
-            with oficina.usar(self.a), mock.patch.dict(os.environ, {"OPENAI_API_KEY": ""}), \
-                    self.assertLogs("audio_handler", "ERROR"):
-                resposta = audio_handler.processar_chamada_sofia(texto_utilizador="olá", user_id="5",
-                                                                 role="cliente", idioma=idioma)
+        for lingua, inicio in (("pt", "De momento não consigo responder"), ("en", "I can't answer right now")):
+            with oficina.usar(self.a), mock.patch.dict(os.environ, {"OPENAI_API_KEY": "", "LLM_URL": ""}), \
+                    self.assertLogs("conversa", "ERROR"):
+                resposta = conversa.responder("5", texto="olá", role="cliente", idioma=lingua)
             self.assertTrue(resposta.startswith(inicio), resposta)
             self.assertIn("+351 262 123 456", resposta)
 
+    def test_modelo_em_baixo_responde_com_o_telefone(self):
+        self.registar()
+        with oficina.usar(self.a), mock.patch.dict(os.environ, {"LLM_URL": "http://127.0.0.1:9/v1"}), \
+                mock.patch.object(modelo, "tempo_limite", return_value=0.5), self.assertLogs("conversa", "ERROR"):
+            resposta = conversa.responder("5", texto="olá", role="cliente", idioma="pt")
+        self.assertTrue(resposta.startswith("De momento não consigo responder"), resposta)
+
+    def test_audio_sem_chave_de_voz_pede_texto(self):
+        self.registar()
+        with oficina.usar(self.a), mock.patch.dict(os.environ, {"OPENAI_API_KEY": ""}):
+            resposta = conversa.responder("5", audio=b"ogg", role="cliente", idioma="pt")
+        self.assertIn("mensagens escritas", resposta)
+
     def test_as_guardas_recebem_o_idioma_do_cliente(self):
         self.registar()
-        with oficina.usar(self.a), mock.patch.object(audio_handler, "OpenAI"), \
-                mock.patch.object(audio_handler, "gera_resposta", return_value="It costs 100 euros."):
-            resposta = audio_handler.processar_chamada_sofia(texto_utilizador="how much?", user_id="5",
-                                                             role="cliente", idioma="en")
+        with oficina.usar(self.a), mock.patch.object(conversa, "gera_resposta", return_value="It costs 100 euros."):
+            resposta = conversa.responder("5", texto="how much?", role="cliente", idioma="en")
         self.assertTrue(resposta.startswith("Prices depend"), resposta)
 
 
@@ -112,14 +124,14 @@ class Idioma(unittest.TestCase):
         casos = {"hello": "en", "thank you": "en", "the car is making a strange noise": "en",
                  "bom dia": "pt", "obrigado": "pt", "o carro da minha mulher precisa de uma revisão": "pt"}
         for texto, idioma in casos.items():
-            self.assertEqual(audio_handler.detectar_idioma_texto(texto), idioma, texto)
+            self.assertEqual(idiomas.detectar(texto), idioma, texto)
 
     def test_ok_nao_muda_o_idioma(self):
-        self.assertIsNone(audio_handler.detectar_idioma_texto("ok"))
+        self.assertIsNone(idiomas.detectar("ok"))
 
     def test_palavras_com_acento(self):
         for texto in ("não", "olá", "até amanhã"):
-            self.assertEqual(audio_handler.detectar_idioma_texto(texto), "pt", texto)
+            self.assertEqual(idiomas.detectar(texto), "pt", texto)
 
 
 if __name__ == "__main__":

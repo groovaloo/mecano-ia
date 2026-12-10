@@ -9,14 +9,6 @@ def get_oficina_config(oficina_id: str) -> Optional[Dict[str, Any]]:
     o = tenants.obter(oficina_id)
     return o.dados if o else None
 
-def get_campos_obrigatorios(oficina_id: str) -> list:
-    """Retorna campos obrigatórios para uma oficina."""
-    oficina = get_oficina_config(oficina_id)
-    if not oficina:
-        return ["nome", "telemovel", "assunto"]
-    
-    return oficina.get("regras_custom", {}).get("campos_obrigatorios", ["nome", "telemovel", "assunto"])
-
 def get_servicos_oficina(oficina_id: str, servico_especifico: Optional[str] = None) -> Dict[str, Any]:
     """Retorna serviços disponíveis de uma oficina ou detalhes de um serviço específico."""
     oficina = get_oficina_config(oficina_id)

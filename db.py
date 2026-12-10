@@ -57,18 +57,6 @@ def get_db_connection(user_id=None):
                     notas TEXT)''')
     return conn
 
-def cliente_tem_ficha(user_id):
-    conn = get_db_connection(user_id)
-    # Verifica se o user_id existe E tem dados básicos preenchidos
-    cursor = conn.execute("SELECT nome, telemovel FROM clientes WHERE user_id = ?", (user_id,))
-    row = cursor.fetchone()
-    conn.close()
-    # Só retorna True se existir E tiver pelo menos nome OU telemóvel
-    if row and (row[0] or row[1]):
-        return True
-    return False
-
-get_db = get_db_connection
 
 def update_session_after_message(user_id, text, direction='user'):
     conn = get_db_connection(user_id)
@@ -106,12 +94,6 @@ def marcar_contactado(user_id):
     conn.commit()
     conn.close()
     return n > 0
-
-def obter_processo_ativo(cliente_id):
-    conn = get_db_connection(cliente_id)
-    processo = conn.execute("SELECT * FROM processos WHERE cliente_id = ? AND status = 'aberto'", (cliente_id,)).fetchone()
-    conn.close()
-    return processo
 
 def criar_ou_atualizar_cliente_idioma(user_id, idioma):
     """Cria ou atualiza apenas o idioma do cliente"""

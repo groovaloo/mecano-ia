@@ -8,7 +8,7 @@ from telegram import Update, InlineKeyboardMarkup
 from telegram.ext import Application, MessageHandler, filters, ContextTypes, CallbackQueryHandler, CommandHandler
 from telegram.constants import ChatAction
 
-from audio_handler import processar_chamada_sofia
+import conversa
 import admin_menu
 import atendimento
 from language_selector import get_language_keyboard
@@ -177,7 +177,7 @@ async def responder(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if update.message.voice:
                 file = await context.bot.get_file(update.message.voice.file_id)
                 input_data = bytes(await file.download_as_bytearray())
-                resposta = await asyncio.to_thread(processar_chamada_sofia, audio_bytes=input_data, user_id=user_id, role=role, idioma="pt")
+                resposta = await asyncio.to_thread(conversa.responder, user_id, audio=input_data, role=role, idioma="pt")
                 keyboard = get_admin_menu_keyboard()
                 await apagar_espera(context, update.effective_chat.id, msg_espera)
                 if isinstance(resposta, bytes):
@@ -190,7 +190,7 @@ async def responder(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 return
 
             # Texto do patrao
-            resposta = await asyncio.to_thread(processar_chamada_sofia, texto_utilizador=msg_texto, user_id=user_id, role=role, idioma="pt")
+            resposta = await asyncio.to_thread(conversa.responder, user_id, texto=msg_texto, role=role, idioma="pt")
             keyboard = get_admin_menu_keyboard()
             await apagar_espera(context, update.effective_chat.id, msg_espera)
             await update.message.reply_text(resposta, reply_markup=keyboard)

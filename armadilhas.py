@@ -1,7 +1,7 @@
 """Perguntas armadilha feitas à Sofia com o modelo verdadeiro (não são testes automáticos: ler as respostas).
 
     python armadilhas.py            # usa OPENAI_API_KEY (gasta créditos)
-    OPENAI_BASE_URL=http://127.0.0.1:8080/v1 OPENAI_API_KEY=local python armadilhas.py   # modelo local
+    LLM_URL=http://127.0.0.1:8080/v1 python armadilhas.py   # modelo local (llama-server), sem custos
 
 O "teste das batatas fritas" foi o usado para afinar a Sofia: pedir comida a uma oficina.
 Usa dados temporários e não envia avisos.

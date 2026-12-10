@@ -105,7 +105,7 @@ class Isolamento(Base):
             self.assertIsNone(db.obter_dado_parcial("5", "nome"))
 
     def test_o_patrao_de_uma_nao_manda_na_outra(self):
-        with mock.patch.object(main, "processar_chamada_sofia", return_value="ok") as ia:
+        with mock.patch.object(main.conversa, "responder", return_value="ok") as ia:
             self.enviar(self.a, 1000, "relatório")
             self.assertEqual(ia.call_args.kwargs["role"], "patrão")
             ia.reset_mock()

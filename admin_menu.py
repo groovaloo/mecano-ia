@@ -37,10 +37,6 @@ def get_admin_menu_keyboard():
         ])
     return InlineKeyboardMarkup(keyboard)
 
-def get_admin_menu_message():
-    """Mensagem do menu admin"""
-    return "Patrao, o que precisa?"
-
 def processar_admin_callback(callback_data):
     """Processa callback do menu admin e retorna texto + se deve mostrar menu novamente"""
     

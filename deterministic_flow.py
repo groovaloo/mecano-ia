@@ -48,11 +48,6 @@ def get_next_question(state: str, language: str) -> str:
     
     return questions.get(state, "")
 
-def is_audio_blocked(user_id: str) -> bool:
-    """Verifica se deve bloquear áudio (durante coleta de dados)"""
-    state, _ = get_user_state(user_id, "pt")  # idioma irrelevante aqui
-    return state != COMPLETED
-
 def validate_and_save_data(user_id: str, text: str, current_state: str, language: str) -> Tuple[str, str]:
     """Valida e guarda dados, retorna (novo_estado, resposta)"""
     text = text.strip()
@@ -96,15 +91,3 @@ def is_deterministic_complete(user_id: str) -> bool:
     state, _ = get_user_state(user_id, "pt")
     return state == COMPLETED
 
-def has_cliente_data(user_id: str) -> bool:
-    """Verifica se cliente já tem dados básicos registados (nome + telefone)"""
-    dados = db.obter_dados_parciais(user_id)
-    if not dados:
-        return False
-    
-    # Considera que tem dados se tiver pelo menos nome E telefone
-    return dados.get('nome') and dados.get('telemovel')
-
-def get_user_data(user_id: str) -> Optional[dict]:
-    """Retorna dados completos do utilizador"""
-    return db.obter_dados_parciais(user_id)

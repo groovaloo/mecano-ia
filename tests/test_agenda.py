@@ -106,7 +106,7 @@ class RelatorioDiario(Base):
         self.assertIn("não há pedidos pendentes", enviado["text"])
 
     def registar(self, user_id="5", nome="Ana Exemplo", assunto="revisão"):
-        with oficina.usar(self.a), mock.patch.object(atendimento, "processar_chamada_sofia"):
+        with oficina.usar(self.a), mock.patch.object(atendimento, "responder"):
             atendimento.escolher_idioma(user_id, "pt")
             for texto in (nome, "912345678", assunto):
                 atendimento.atender(user_id, texto)
@@ -118,7 +118,7 @@ class RelatorioDiario(Base):
         self.assertIn("Ana Exemplo", texto)
 
     def test_registo_a_meio_nao_e_pedido(self):
-        with oficina.usar(self.a), mock.patch.object(atendimento, "processar_chamada_sofia"):
+        with oficina.usar(self.a), mock.patch.object(atendimento, "responder"):
             atendimento.escolher_idioma("6", "pt")
             atendimento.atender("6", "Rui Exemplo")
         self.assertIn("não há pedidos pendentes", self.enviar()["text"])

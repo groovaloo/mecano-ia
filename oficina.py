@@ -82,6 +82,9 @@ def carregar(pasta=None) -> list[Oficina]:
         if dados["tier"] not in PLANOS:
             raise ValueError(f"{ficheiro.name}: tier tem de ser um de {PLANOS}")
         dados["horario"] = validar_horario(dados["horario"], ficheiro.name)
+        municipal = dados.get("feriado_municipal")
+        if municipal is not None and not re.fullmatch(r"(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])", str(municipal)):
+            raise ValueError(f"{ficheiro.name}: feriado_municipal tem de ser MM-DD (ex.: 05-15)")
         sufixo = oid.upper()
         novas[oid] = Oficina(
             id=oid,

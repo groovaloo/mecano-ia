@@ -7,6 +7,8 @@ from telegram import Bot
 
 import oficina
 
+log = logging.getLogger(__name__)
+
 async def enviar_ao_n8n(mensagem: str, tentativas: int = 2) -> bool:
     """Entrega o pedido a um fluxo n8n, se estiver configurado. Uma falha nunca para a Sofia."""
     url, token = os.getenv("N8N_URL"), os.getenv("N8N_TOKEN")
@@ -21,7 +23,7 @@ async def enviar_ao_n8n(mensagem: str, tentativas: int = 2) -> bool:
             return True
         except httpx.HTTPError as e:
             # sem o texto do cliente nos registos
-            logging.getLogger(__name__).warning("n8n falhou (tentativa %s): %s", tentativa, type(e).__name__)
+            log.warning("n8n falhou (tentativa %s): %s", tentativa, type(e).__name__)
             if tentativa < tentativas:
                 await asyncio.sleep(1)
     return False
@@ -32,15 +34,15 @@ async def notificar_responsavel(mensagem: str):
     token, admin_id = o.token, o.admin_id
     
     if not token or not admin_id:
-        print("⚠️ Erro: token ou responsável da oficina não configurados no .env")
+        log.error("Oficina %s sem token ou responsável no .env: aviso não enviado", o.id)
         return
 
     try:
         bot = Bot(token=token)
         await bot.send_message(chat_id=admin_id, text=f"NOVO PEDIDO NA OFICINA\n\n{mensagem}")
-        print(f"Notificacao enviada ao responsavel: {admin_id}")
-    except Exception as e:
-        print(f"Falha ao enviar notificacao: {e}")
+        log.info("Aviso enviado ao responsável da oficina %s", o.id)
+    except Exception:
+        log.exception("Falha ao enviar o aviso ao responsável da oficina %s", o.id)
 
 def disparar_aviso(texto):
     """Chamada de código síncrono, dentro do loop do bot ou numa thread à parte."""
@@ -52,5 +54,5 @@ def disparar_aviso(texto):
             asyncio.run(notificar_responsavel(texto))
         else:
             loop.create_task(notificar_responsavel(texto))
-    except Exception as e:
-        print(f"Erro ao disparar aviso: {e}")
+    except Exception:
+        log.exception("Falha ao disparar o aviso")

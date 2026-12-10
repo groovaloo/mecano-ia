@@ -15,7 +15,8 @@ from dataclasses import dataclass
 import db
 import deterministic_flow as df
 import oficina
-from audio_handler import detectar_idioma_texto, processar_chamada_sofia
+import idioma as idiomas
+from conversa import responder
 from language_selector import get_language_selection_message
 
 IDIOMAS = ("pt", "en")
@@ -75,9 +76,9 @@ def atender(user_id: str, texto: str = "", audio: bytes | None = None) -> list[R
     # 3. Conversa livre com a Sofia
     idioma = user_languages.get(user_id, idioma_db)
     if texto:
-        idioma = detectar_idioma_texto(texto) or idioma
+        idioma = idiomas.detectar(texto) or idioma
     if audio is not None:
-        resposta = processar_chamada_sofia(audio_bytes=audio, user_id=user_id, role="cliente", idioma=idioma)
+        resposta = responder(user_id, audio=audio, role="cliente", idioma=idioma)
         return [Resposta(voz=resposta) if isinstance(resposta, bytes) else Resposta(resposta)]
-    resposta = processar_chamada_sofia(texto_utilizador=texto, user_id=user_id, role="cliente", idioma=idioma)
+    resposta = responder(user_id, texto=texto, role="cliente", idioma=idioma)
     return [Resposta(resposta)]

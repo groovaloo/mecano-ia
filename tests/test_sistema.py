@@ -11,8 +11,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import admin_menu  # noqa: E402
-import audio_handler  # noqa: E402
+import conversa  # noqa: E402
 import main  # noqa: E402
+import modelo as fornecedor  # noqa: E402
 import oficina  # noqa: E402
 import sistema  # noqa: E402
 import sofia_brain  # noqa: E402
@@ -83,8 +84,7 @@ class Programa(Base):
 
 class Conversa(Base):
     def perguntar(self, role, modelo, texto="quantas baterias temos?"):
-        with oficina.usar(self.b), mock.patch.object(sofia_brain, "client", modelo), \
-                mock.patch.dict(os.environ, {"OPENAI_API_KEY": "teste"}):
+        with oficina.usar(self.b), mock.patch.object(fornecedor, "cliente", return_value=modelo):
             return sofia_brain.gera_resposta(texto, "DENTRO_DE_HORARIO", role=role)
 
     def test_patrao_recebe_dados_do_armazem(self):
@@ -104,11 +104,8 @@ class Conversa(Base):
 
     def test_a_pergunta_do_patrao_chega_ao_modelo(self):
         modelo = ModeloFalso(Resposta("A peça custa 80 euros."))
-        with oficina.usar(self.b), mock.patch.object(sofia_brain, "client", modelo), \
-                mock.patch.object(audio_handler, "OpenAI"), \
-                mock.patch.dict(os.environ, {"OPENAI_API_KEY": "teste"}):
-            resposta = audio_handler.processar_chamada_sofia(
-                texto_utilizador="quanto custa a peça?", user_id="2000", role="patrão", idioma="pt")
+        with oficina.usar(self.b), mock.patch.object(fornecedor, "cliente", return_value=modelo):
+            resposta = conversa.responder("2000", texto="quanto custa a peça?", role="patrão", idioma="pt")
         self.assertEqual(modelo.pedidos[0]["messages"][-1]["content"], "quanto custa a peça?")
         self.assertEqual(resposta, "A peça custa 80 euros.")  # o filtro de preços é só para clientes
 

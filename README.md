@@ -1,6 +1,6 @@
 # Mecano IA (Sofia)
 
-**Uma secretária virtual para oficinas automóveis, no Telegram.**
+**Uma secretária virtual para oficinas automóveis, no Telegram e no WhatsApp.**
 
 A Sofia atende os clientes da oficina a qualquer hora, por texto ou por voz, e avisa o patrão do que importa.
 
@@ -55,7 +55,7 @@ Cada ficheiro tem uma só função:
 
 | Camada | Ficheiros |
 |---|---|
-| Canais | `main.py` (Telegram: cliente e menu do responsável, `admin_menu.py`) |
+| Canais | `main.py` (Telegram: cliente e menu do responsável, `admin_menu.py`), `whatsapp.py` (WhatsApp: clientes) |
 | Atendimento | `atendimento.py` (idioma, fluxo fixo nome → telefone → assunto, `deterministic_flow.py`) |
 | Conversa | `conversa.py` (histórico, aberto/fechado, modelo, guardas, voz) |
 | Modelo | `sofia_brain.py` (instruções), `modelo.py` (OpenAI ou modelo local com `LLM_URL`, com tempo limite) |
@@ -68,10 +68,18 @@ Cada ficheiro tem uma só função:
 
 Os dados do cliente chegam ao modelo como dados (JSON) e não como instruções. Se o modelo falhar, o cliente recebe o telefone da oficina.
 
+## WhatsApp
+`whatsapp.py` liga a Sofia à API oficial da Meta (WhatsApp Cloud API). A conversa é a mesma do Telegram (`atendimento.py`); o patrão continua no Telegram.
+- Cada número de WhatsApp pertence a uma oficina (`WHATSAPP_PHONE_ID_<ID>`, `WHATSAPP_TOKEN_<ID>`): os dados não se misturam.
+- Só aceita pedidos assinados pela Meta (`WHATSAPP_APP_SECRET`); a mesma mensagem reenviada só é respondida uma vez.
+- Texto, voz (descarrega o áudio e responde em áudio) e botões de idioma; imagens recebem um aviso educado.
+- Correr: `python whatsapp.py` (precisa de um endereço https público: túnel ou servidor).
+- **Estado:** testado com mensagens imitadas (22 testes); ainda não ligado a um número verdadeiro.
+
 ## Testes
 `python -m unittest discover -s tests`
 
-93 testes. Cobrem as guardas (preços, marcações, avisos, morada, sempre no idioma do cliente), a conversa com o cliente em `atendimento.py`, a deteção de idioma, a agenda do responsável (sem marcações duplas), a validação do horário de cada oficina e os pedidos pendentes (relatório diário e botão "Contactado"). Uma auditoria ao código (10/12/2026) encontrou 7 erros; cada um tem um teste e está corrigido.
+119 testes. Cobrem o canal WhatsApp (assinatura da Meta, uma oficina por número, mensagens repetidas, voz), as guardas (preços, marcações, avisos, morada, sempre no idioma do cliente), a conversa com o cliente em `atendimento.py`, a deteção de idioma, a agenda do responsável (sem marcações duplas), a validação do horário de cada oficina e os pedidos pendentes (relatório diário e botão "Contactado"). Uma auditoria ao código (10/12/2026) encontrou 7 erros; cada um tem um teste e está corrigido.
 
 `python armadilhas.py` faz perguntas armadilha ao modelo verdadeiro, incluindo o **teste das batatas fritas** (pedir comida a uma oficina): as respostas são para ler.
 
@@ -79,7 +87,7 @@ Os dados do cliente chegam ao modelo como dados (JSON) e não como instruções.
 Protótipo, desenvolvido a partir do caso de uma oficina de detailing automóvel.
 
 ## Tecnologias
-Python · python-telegram-bot · SQLite · OpenAI (texto, Whisper, TTS) · MCP · n8n · GitHub Actions
+Python · python-telegram-bot · WhatsApp Cloud API · SQLite · OpenAI (texto, Whisper, TTS) · MCP · n8n · GitHub Actions
 
 ## Como correr
 Copiar `.env.example` para `.env`, preencher as chaves (um bot por oficina), `pip install -r requirements.txt` e `python main.py`.

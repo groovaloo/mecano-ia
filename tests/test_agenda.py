@@ -33,6 +33,16 @@ class Agenda(Base):
             self.assertIs(espera, False)
             return admin_menu.processar_agendar_nome(nome)
 
+    def test_menu_mostra_todos_os_servicos(self):
+        nomes = [f"Servico {n}" for n in range(1, 10)]
+        with oficina.usar(self.a):
+            with mock.patch.dict(oficina.atual().dados, {"especialidades": dict.fromkeys(nomes, "x")}):
+                _, servicos = admin_menu.processar_admin_callback("admin_agendar")
+                ultimo = [b for b in botoes(servicos) if b.text == "Servico 9"]
+                self.assertEqual([b.text for b in botoes(servicos) if b.text.startswith("Servico ")], nomes)
+                texto, _ = admin_menu.processar_agendar_callback(ultimo[0].callback_data)
+                self.assertIn("Servico 9", texto)
+
     def test_sete_dias_abertos_sem_domingos(self):
         with oficina.usar(self.a):
             _, servicos = admin_menu.processar_admin_callback("admin_agendar")

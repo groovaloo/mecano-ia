@@ -21,8 +21,7 @@ def get_servicos_oficina(oficina_id: str, servico_especifico: Optional[str] = No
         # Retorna a descrição detalhada de um serviço específico, se existir
         return {servico_especifico: especialidades.get(servico_especifico, "Serviço não encontrado.")}
 
-    # Retorna apenas os 7 serviços principais
-    return dict(list(especialidades.items())[:7])
+    return especialidades
 
 def get_horario_oficina(oficina_id: str) -> Dict[str, str]:
     """Retorna horário de funcionamento de uma oficina."""

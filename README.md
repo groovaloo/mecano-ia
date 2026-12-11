@@ -63,6 +63,7 @@ Cada ficheiro tem uma só função:
 | Guardas | `sofia_rules.py` (preços, marcações, morada, dados já dados; no idioma do cliente) |
 | Dados | `db.py` (SQLite por oficina, campos pessoais cifrados com `cifra.py`; pedidos novo/contactado) |
 | Configuração | `oficina.py` (oficinas/*.json validados ao arrancar), `horario.py` (feriados, aberto agora) |
+| CRM (premium) | `crm.py`: pedidos novos e avisos vão para o CRM da oficina (HubSpot ou webhook) |
 | Avisos ao responsável | `notifications.py`: um aviso por pedido novo (nome, telefone, assunto); na conversa, só quando o cliente pede marcação ou contacto, no máximo 1 por cliente a cada 12 h |
 | Programa da oficina | `sistema.py` (MCP, só o responsável) |
 
@@ -76,6 +77,15 @@ Os dados do cliente chegam ao modelo como dados (JSON) e não como instruções.
 - Correr: `python whatsapp.py` (precisa de um endereço https público: túnel ou servidor).
 - **Estado:** testado com mensagens imitadas (22 testes); ainda não ligado a um número verdadeiro.
 
+## CRM (plano premium)
+`crm.py` põe os clientes no CRM da oficina. Configura-se em `oficinas/<id>.json` com `"crm": {"tipo": "hubspot"}` ou `{"tipo": "webhook"}`; os segredos ficam no `.env` (`CRM_TOKEN_<ID>`, `CRM_URL_<ID>`).
+- **Pedido novo:** cria o contacto (nome, telefone, idioma) e junta uma nota com o assunto e o canal (Telegram, WhatsApp ou telefone).
+- **Durante a conversa:** quando a Sofia avisa o responsável (marcação, reclamação, contacto), junta uma nota ao mesmo contacto.
+- **HubSpot** (CRM gratuito): procura o contacto pelo telefone antes de criar, para não duplicar.
+- **Webhook:** JSON assinado (HMAC-SHA256, cabeçalho `X-Sofia-Assinatura`) para n8n, Make, Zapier ou o programa da oficina: serve para qualquer CRM.
+- Só acrescenta, nunca lê nem apaga. Corre à parte: um CRM lento ou em baixo não atrasa o cliente (tenta duas vezes e desiste, sem dados do cliente nos registos). Só o plano premium envia.
+- **Estado:** testado com respostas imitadas (13 testes); ainda não ligado a um CRM verdadeiro.
+
 ## Telefone
 `telefone.py` atende chamadas pela Twilio: a Twilio passa a fala do cliente a texto e a Sofia responde com voz portuguesa (`<Gather>` e `<Say>`). A conversa é a mesma dos outros canais.
 - Cada número pertence a uma oficina (`TELEFONE_NUMERO_<ID>`); só aceita pedidos assinados pela Twilio (`TWILIO_AUTH_TOKEN`, confirmado com o exemplo oficial da Twilio).
@@ -87,7 +97,7 @@ Os dados do cliente chegam ao modelo como dados (JSON) e não como instruções.
 ## Testes
 `python -m unittest discover -s tests`
 
-134 testes. Cobrem o telefone (assinatura da Twilio, números por extenso, silêncio e despedidas), o canal WhatsApp (assinatura da Meta, uma oficina por número, mensagens repetidas, voz), as guardas (preços, marcações, avisos, morada, sempre no idioma do cliente), a conversa com o cliente em `atendimento.py`, a deteção de idioma, a agenda do responsável (sem marcações duplas), a validação do horário de cada oficina e os pedidos pendentes (relatório diário e botão "Contactado"). Uma auditoria ao código (10/12/2026) encontrou 7 erros; cada um tem um teste e está corrigido.
+147 testes. Cobrem o CRM (só premium, sem duplicar contactos, webhook assinado, falhas), o telefone (assinatura da Twilio, números por extenso, silêncio e despedidas), o canal WhatsApp (assinatura da Meta, uma oficina por número, mensagens repetidas, voz), as guardas (preços, marcações, avisos, morada, sempre no idioma do cliente), a conversa com o cliente em `atendimento.py`, a deteção de idioma, a agenda do responsável (sem marcações duplas), a validação do horário de cada oficina e os pedidos pendentes (relatório diário e botão "Contactado"). Uma auditoria ao código (10/12/2026) encontrou 7 erros; cada um tem um teste e está corrigido.
 
 `python armadilhas.py` faz perguntas armadilha ao modelo verdadeiro, incluindo o **teste das batatas fritas** (pedir comida a uma oficina): as respostas são para ler.
 
@@ -95,7 +105,7 @@ Os dados do cliente chegam ao modelo como dados (JSON) e não como instruções.
 Protótipo, desenvolvido a partir do caso de uma oficina de detailing automóvel.
 
 ## Tecnologias
-Python · python-telegram-bot · WhatsApp Cloud API · Twilio Voice · SQLite · OpenAI (texto, Whisper, TTS) · MCP · n8n · GitHub Actions
+Python · python-telegram-bot · WhatsApp Cloud API · Twilio Voice · HubSpot · SQLite · OpenAI (texto, Whisper, TTS) · MCP · n8n · GitHub Actions
 
 ## Como correr
 Copiar `.env.example` para `.env`, preencher as chaves (um bot por oficina), `pip install -r requirements.txt` e `python main.py`.

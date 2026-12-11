@@ -1,4 +1,4 @@
-"""Avisos ao responsável da oficina (Telegram e, se configurado, n8n).
+"""Avisos ao responsável da oficina (Telegram e, se configurado, n8n e CRM).
 
 Dois tipos, para não o encher de mensagens:
   - avisar_pedido_novo: uma vez, quando o cliente acaba o registo (nome, telefone, assunto);
@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 import httpx
 from telegram import Bot
 
+import crm
 import db
 import oficina
 
@@ -85,6 +86,7 @@ def avisar_pedido_novo(user_id) -> None:
                    f"Assunto: {c.get('assunto') or '---'}\n"
                    f"Idioma: {c.get('idioma') or 'pt'}\n\n"
                    "Depois de ligar, marque como contactado em Pendentes.")
+    crm.registar(user_id, "Pedido novo")
 
 
 def avisar_conversa(user_id, motivo: str, texto_cliente: str) -> bool:
@@ -98,4 +100,6 @@ def avisar_conversa(user_id, motivo: str, texto_cliente: str) -> bool:
     c = _cliente(user_id) if user_id else {}
     quem = f"{c.get('nome') or 'Cliente sem nome'} ({c.get('telemovel') or 'sem telefone'})"
     disparar_aviso(f"{motivo}\n\nCliente: {quem}\nDisse: \"{texto_cliente[:300]}\"")
+    if user_id:
+        crm.registar(user_id, motivo, texto_cliente)
     return True

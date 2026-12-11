@@ -17,6 +17,18 @@ _PEDE_RESPONSAVEL = re.compile(
     r"book|booking|appointment|schedule|call me|speak to (someone|a person|the manager))\b"
 )
 
+_RECLAMA = re.compile(
+    r"\b(reclama\w*|queixa|riscad[oa]|estragad[oa]|chatead[oa]|insatisfeit[oa]|complain\w*|scratched|damaged)\b"
+)
+
+# A resposta já está a pedir o nome e o telefone: não é preciso trocá-la
+_PEDE_NOME = re.compile(r"\b(nome|name)\b")
+_PEDE_TELEFONE = re.compile(r"\b(telefone|telem[óo]vel|n[úu]mero|contacto|phone|number)\b")
+_PEDIDO = re.compile(r"\b(indi(que|car)\w*|forne[çc]\w*|preciso|diga|dizer|partilh\w*|dar-me|deix\w+|share|provide|tell)\b")
+
+def _ja_pede_os_dados(reply: str) -> bool:
+    return bool(_PEDE_NOME.search(reply) and _PEDE_TELEFONE.search(reply) and _PEDIDO.search(reply))
+
 def _norm(t: str) -> str:
     return (t or "").replace("\r", " ").replace("\n", " ").strip().lower()
 
@@ -119,14 +131,16 @@ def aplica_regras_finas(user_text: str, raw_reply: str, contexto: Contexto, user
             return _TEXTOS["en"]["marcacao"]
         return t["marcacao"]
     
-    # Pedido claro de marcação ou de falar com alguém: aviso ao responsável (no máximo 1 por cliente a cada 12 h)
-    if _PEDE_RESPONSAVEL.search(user_txt):
+    # Reclamação, marcação ou falar com alguém: aviso ao responsável (no máximo 1 por cliente a cada 12 h)
+    if _RECLAMA.search(user_txt):
+        notifications.avisar_conversa(user_id, "RECLAMAÇÃO DE UM CLIENTE.", user_text)
+    elif _PEDE_RESPONSAVEL.search(user_txt):
         notifications.avisar_conversa(user_id, "O CLIENTE PEDE MARCAÇÃO OU CONTACTO.", user_text)
 
     # Só promete contacto quando há dados para contactar
     vai_ligar_triggers = ["vou ligar", "vamos ligar", "ligo", "contacto", "vou contactar", "contactamos",
                           "will call", "call you", "contact you", "get in touch"]
-    if any(trigger in reply_lower for trigger in vai_ligar_triggers):
+    if any(trigger in reply_lower for trigger in vai_ligar_triggers) and not _ja_pede_os_dados(reply_lower):
         tem_todos, faltam = _tem_dados_completos(user_id)
         if not tem_todos:
             # Remove a parte sobre ligar e pede os dados em falta

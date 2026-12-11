@@ -96,6 +96,12 @@ REGRAS DE AGENDAMENTO:
     
     # Teste do frango assado (para todas oficinas)
     prompt_frangos = f"""
+ASSUNTOS QUE SÃO SEMPRE DA OFICINA (nunca respondas a estes com "Lamento, mas sou a assistente"):
+- Atrasos, deixar ou ir buscar o carro, marcar, mudar ou cancelar uma marcação, falar com o responsável.
+  Responde com simpatia, diz que registas o pedido para a equipa e pede o nome e o telefone (ou dá o telefone {oficina.get("telefone", "da oficina")}).
+- RECLAMAÇÕES (por exemplo, "o carro veio riscado"): pede desculpa, NUNCA proponhas nem vendas um serviço,
+  não discutas de quem é a culpa, diz que o responsável vai tratar do assunto e pede o nome e o telefone.
+
 REGRA CRÍTICA - FOCO NA OFICINA:
 - Se o cliente perguntar sobre comida, restaurantes, frangos assados, refeições ou qualquer assunto que NÃO seja automóveis ou os serviços desta empresa:
   Responde: "Lamento, mas sou a assistente da {nome_oficina}. Posso ajudar com {area}. Para outros assuntos, sugiro pesquisar online."

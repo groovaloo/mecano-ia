@@ -70,6 +70,22 @@ class Guardas(Base):
         _, aviso = self.regra("bom dia", "Bom dia! Em que posso ajudar?")
         aviso.assert_not_called()
 
+    def test_reclamacao_avisa_o_responsavel(self):
+        for pergunta in ("o carro veio riscado", "Quero fazer uma reclamação.", "I want to make a complaint"):
+            _, aviso = self.regra(pergunta, "Lamento muito.", user_id=pergunta)
+            aviso.assert_called_once()
+
+    # --- pedir os dados sem apagar a resposta -------------------------------
+    def test_resposta_que_ja_pede_os_dados_fica_como_esta(self):
+        for texto, idioma in (("Claro, tratamos da lavagem. Pode indicar-me o seu nome e telefone para contacto?", "pt"),
+                              ("Sure. Could you share your name and phone number so we can contact you?", "en")):
+            final, _ = self.regra("quero lavar o carro", texto, idioma=idioma)
+            self.assertEqual(final, texto)
+
+    def test_promessa_de_ligar_sem_pedir_dados_e_trocada(self):
+        final, _ = self.regra("quero lavar o carro", "Muito bem, vou ligar-lhe amanhã.")
+        self.assertIn("preciso de", final)
+
     # --- dados já recolhidos ------------------------------------------------
     def _cliente_com_dados(self, user_id="7"):
         with oficina.usar(self.a):

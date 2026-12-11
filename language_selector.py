@@ -1,12 +1,11 @@
-# language_selector.py - Selecao de idioma (dinamico a partir de tier_config)
+# language_selector.py - Selecao de idioma (dinamico, a partir dos dados da oficina)
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
-import tier_config
+import oficina as tenants
 
 
 def _get_oficina():
     """Retorna config da oficina actual."""
-    oficina_id = tier_config.get_oficina_atual()
-    return tier_config.get_oficina_config(oficina_id) or {}
+    return tenants.atual().dados
 
 
 def get_language_selection_message():

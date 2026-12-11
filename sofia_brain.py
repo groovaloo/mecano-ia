@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Optional, List, Dict
 from db import obter_dados_parciais
 import modelo
-import tier_config
+import oficina as tenants
 import sistema
 from horario import PT_ZONE
 
@@ -13,11 +13,12 @@ def get_system_prompt_por_tier(oficina_id: str = None, role: str = "cliente") ->
     """
     # Obter configuração da oficina
     if not oficina_id:
-        oficina_id = tier_config.get_oficina_atual()
+        oficina_id = tenants.atual().id
     
-    oficina = tier_config.get_oficina_config(oficina_id)
-    if not oficina:
+    encontrada = tenants.obter(oficina_id)
+    if not encontrada:
         raise ValueError(f"Oficina desconhecida: {oficina_id}")
+    oficina = encontrada.dados
     
     # Nome e tipo da oficina
     nome_oficina = oficina["nome"]
@@ -166,7 +167,7 @@ def gera_resposta(user_message: str, contexto: str, historico: Optional[List[Dic
     if historico is None:
         historico = []
 
-    oficina_id = tier_config.get_oficina_atual()
+    oficina_id = tenants.atual().id
     system_prompt = get_system_prompt_por_tier(oficina_id, role) + "\n" + _momento(contexto) + "\n"
 
     # Dica de idioma preferido (o idioma da última mensagem do cliente tem prioridade)

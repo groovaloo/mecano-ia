@@ -3,7 +3,7 @@
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 import db
 from cifra import cifrar, decifrar
-import tier_config
+import oficina as tenants
 from datetime import datetime, timedelta
 from oficina import PorOficina
 import sistema
@@ -188,8 +188,7 @@ def _gerar_historico():
 
 def _iniciar_agendar():
     """Passo 1: Mostra lista de servicos para escolher"""
-    oficina_id = tier_config.get_oficina_atual()
-    servicos = tier_config.get_servicos_oficina(oficina_id)
+    servicos = tenants.atual().dados["especialidades"]
     
     if not servicos:
         return ("Nao ha servicos configurados.", True)
@@ -220,7 +219,7 @@ DIAS_CHAVE = ("segunda", "terca", "quarta", "quinta", "sexta", "sabado", "doming
 
 def _teclado_dias():
     """Próximos 7 dias em que a oficina abre (procura até 3 semanas). None se o horário não tiver dias abertos."""
-    horario = tier_config.get_horario_oficina(tier_config.get_oficina_atual())
+    horario = tenants.atual().dados["horario"]
     keyboard = []
     dia = datetime.now().date() + timedelta(days=1)  # começar amanhã
     for _ in range(21):
@@ -258,8 +257,7 @@ def _agendar_escolher_hora(dia_str):
     agendar_state['dia_label'] = dia_label
     
     # Obter horario do dia
-    oficina_id = tier_config.get_oficina_atual()
-    horario = tier_config.get_horario_oficina(oficina_id)
+    horario = tenants.atual().dados["horario"]
     dia_nome_key = {0: "segunda", 1: "terca", 2: "quarta", 3: "quinta", 4: "sexta", 5: "sabado", 6: "domingo"}
     dia_key = dia_nome_key[dia_date.weekday()]
     horario_dia = horario.get(dia_key, "09:00-18:00")
@@ -311,7 +309,7 @@ def _agendar_confirmar_e_gravar(nome_cliente):
     hora = agendar_state.get('hora', '?')
     
     # Calcular hora_fim (adicionar duracao do servico)
-    oficina_id = tier_config.get_oficina_atual()
+    oficina_id = tenants.atual().id
     duracao = 60
     
     try:
@@ -375,7 +373,7 @@ def processar_agendar_callback(callback_data):
             # Pedir ao admin para escrever o servico
             agendar_state['waiting_servico_outro'] = True
             return ("AGENDAR\n\nEscreva o nome do servico:", False)
-        nomes = list(tier_config.get_servicos_oficina(tier_config.get_oficina_atual()))
+        nomes = list(tenants.atual().dados["especialidades"])
         if not servico_key.isdigit() or int(servico_key) >= len(nomes):
             return ("Servico desconhecido.", True)
         return _agendar_escolher_dia(nomes[int(servico_key)])

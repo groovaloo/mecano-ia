@@ -2,7 +2,7 @@ from typing import Literal, Tuple, List, Optional
 import re
 import notifications
 from db import list_messages, obter_dados_parciais
-import tier_config
+import oficina as tenants
 
 Contexto = Literal["FORA_DE_HORARIO", "DENTRO_DE_HORARIO"]
 
@@ -109,9 +109,7 @@ def aplica_regras_finas(user_text: str, raw_reply: str, contexto: Contexto, user
     ]
     for padrao in padroes_preco:
         if re.search(padrao, reply_lower):
-            oficina_id = tier_config.get_oficina_atual()
-            oficina = tier_config.get_oficina_config(oficina_id)
-            telefone = oficina.get("telefone", "da oficina") if oficina else "da oficina"
+            telefone = tenants.atual().dados.get("telefone", "da oficina")
             return t["precos"].format(telefone=telefone)
     
     # A Sofia não marca nada: uma resposta que afirme uma marcação é substituída
@@ -139,9 +137,7 @@ def aplica_regras_finas(user_text: str, raw_reply: str, contexto: Contexto, user
     
     # Regras de resposta automática (Morada/Horário)
     if any(x in user_txt for x in ["morada", "onde fica", "address", "where are you"]):
-        oficina_id = tier_config.get_oficina_atual()
-        oficina = tier_config.get_oficina_config(oficina_id)
-        morada = (oficina or {}).get("morada") or t["sem_morada"]
+        morada = tenants.atual().dados.get("morada") or t["sem_morada"]
         return t["morada"].format(morada=morada)
 
     return raw_reply

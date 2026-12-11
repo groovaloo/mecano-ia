@@ -1,6 +1,6 @@
 # Mecano IA (Sofia)
 
-**Uma secretária virtual para oficinas automóveis, no Telegram e no WhatsApp.**
+**Uma secretária virtual para oficinas automóveis, no Telegram, no WhatsApp e ao telefone.**
 
 A Sofia atende os clientes da oficina a qualquer hora, por texto ou por voz, e avisa o patrão do que importa.
 
@@ -55,7 +55,7 @@ Cada ficheiro tem uma só função:
 
 | Camada | Ficheiros |
 |---|---|
-| Canais | `main.py` (Telegram: cliente e menu do responsável, `admin_menu.py`), `whatsapp.py` (WhatsApp: clientes) |
+| Canais | `main.py` (Telegram: cliente e menu do responsável, `admin_menu.py`), `whatsapp.py` (WhatsApp: clientes), `telefone.py` (chamadas: clientes) |
 | Atendimento | `atendimento.py` (idioma, fluxo fixo nome → telefone → assunto, `deterministic_flow.py`) |
 | Conversa | `conversa.py` (histórico, aberto/fechado, modelo, guardas, voz) |
 | Modelo | `sofia_brain.py` (instruções), `modelo.py` (OpenAI ou modelo local com `LLM_URL`, com tempo limite) |
@@ -76,10 +76,18 @@ Os dados do cliente chegam ao modelo como dados (JSON) e não como instruções.
 - Correr: `python whatsapp.py` (precisa de um endereço https público: túnel ou servidor).
 - **Estado:** testado com mensagens imitadas (22 testes); ainda não ligado a um número verdadeiro.
 
+## Telefone
+`telefone.py` atende chamadas pela Twilio: a Twilio passa a fala do cliente a texto e a Sofia responde com voz portuguesa (`<Gather>` e `<Say>`). A conversa é a mesma dos outros canais.
+- Cada número pertence a uma oficina (`TELEFONE_NUMERO_<ID>`); só aceita pedidos assinados pela Twilio (`TWILIO_AUTH_TOKEN`, confirmado com o exemplo oficial da Twilio).
+- Começa em português; percebe números ditos por extenso ("nove um dois..."); quem volta a ligar não repete os dados.
+- Silêncio: pede para repetir e, à segunda, desliga com educação; "adeus" ou "era só isso" também desligam.
+- Correr: `python telefone.py` (precisa de `TELEFONE_URL_PUBLICO`, um endereço https público).
+- **Estado:** testado com chamadas imitadas (15 testes); ainda não ligado a um número verdadeiro (a Twilio cobra o número e os minutos).
+
 ## Testes
 `python -m unittest discover -s tests`
 
-119 testes. Cobrem o canal WhatsApp (assinatura da Meta, uma oficina por número, mensagens repetidas, voz), as guardas (preços, marcações, avisos, morada, sempre no idioma do cliente), a conversa com o cliente em `atendimento.py`, a deteção de idioma, a agenda do responsável (sem marcações duplas), a validação do horário de cada oficina e os pedidos pendentes (relatório diário e botão "Contactado"). Uma auditoria ao código (10/12/2026) encontrou 7 erros; cada um tem um teste e está corrigido.
+134 testes. Cobrem o telefone (assinatura da Twilio, números por extenso, silêncio e despedidas), o canal WhatsApp (assinatura da Meta, uma oficina por número, mensagens repetidas, voz), as guardas (preços, marcações, avisos, morada, sempre no idioma do cliente), a conversa com o cliente em `atendimento.py`, a deteção de idioma, a agenda do responsável (sem marcações duplas), a validação do horário de cada oficina e os pedidos pendentes (relatório diário e botão "Contactado"). Uma auditoria ao código (10/12/2026) encontrou 7 erros; cada um tem um teste e está corrigido.
 
 `python armadilhas.py` faz perguntas armadilha ao modelo verdadeiro, incluindo o **teste das batatas fritas** (pedir comida a uma oficina): as respostas são para ler.
 
@@ -87,7 +95,7 @@ Os dados do cliente chegam ao modelo como dados (JSON) e não como instruções.
 Protótipo, desenvolvido a partir do caso de uma oficina de detailing automóvel.
 
 ## Tecnologias
-Python · python-telegram-bot · WhatsApp Cloud API · SQLite · OpenAI (texto, Whisper, TTS) · MCP · n8n · GitHub Actions
+Python · python-telegram-bot · WhatsApp Cloud API · Twilio Voice · SQLite · OpenAI (texto, Whisper, TTS) · MCP · n8n · GitHub Actions
 
 ## Como correr
 Copiar `.env.example` para `.env`, preencher as chaves (um bot por oficina), `pip install -r requirements.txt` e `python main.py`.

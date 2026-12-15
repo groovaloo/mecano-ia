@@ -36,6 +36,7 @@ Quando um cliente pede uma marcação ou deixa dados, a Sofia avisa o responsáv
 - Fluxo em `n8n/pedidos.json`: recebe por *webhook* com senha no cabeçalho `X-Sofia-Token`, recusa pedidos incompletos e confirma a receção.
 - Para usar: importar o fluxo no n8n, criar a credencial *Header Auth* com a mesma senha e publicar.
 - O n8n não guarda os dados quando corre bem; só quando falha.
+- **Registo (15/12/2026):** cada pedido, aceite ou recusado, fica registado (data, oficina, resultado e nº de caracteres; nunca o texto, por privacidade). Ler com `GET /webhook/sofia-registo` e o mesmo cabeçalho `X-Sofia-Token` (últimos 50; guarda 200).
 - Se o n8n estiver em baixo, a Sofia tenta duas vezes e continua.
 - **Limite:** o fluxo ainda não faz nada com o pedido além de o confirmar (próximo passo: calendário).
 
